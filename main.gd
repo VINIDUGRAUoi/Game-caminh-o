@@ -3,6 +3,8 @@ extends Node3D
 const CC = [0x1f4e9c, 0xb3261e, 0xe07b1a, 0x6b7480, 0x2f7d4f, 0xd9d9d9, 0x8a5a2b, 0x1c7c8c]
 const CAT = [["fh540", "Volvo FH 540", 0], ["volvo750", "Volvo FH 750", 1250000], ["vw24280", "VW Constellation 24.280", 520000], ["cam3", "Caminhão Especial", 780000]]
 const PAL = [-1, 0xc0392b, 0x1f4e9c, 0x2f7d4f, 0xe07b1a, 0x222222, 0xd9d9d9, 0xf2c200]
+const CABS = {"fh540": Vector3(0.6, 1.85, 2.1), "volvo750": Vector3(0.6, 1.8, 2.5), "vw24280": Vector3(0.55, 1.2, 2.85), "cam3": Vector3(0.6, 1.6, 2.5)}
+const HUBS = {"volvo750": [[2.75, true], [-0.4, false]], "vw24280": [[3.3, true], [-2.1, false], [-3.4, false]], "cam3": [[3.1, true], [0.0, false]]}
 const HZS = {"volvo750": 0.2, "vw24280": 3.2, "cam3": -0.3}
 
 var mats = {}
@@ -21,8 +23,8 @@ var ch = PI
 var speed = 0.0
 var steer = 0.0
 var yaw = 0.0
-var cp = 0.38
-var zoom = 21.5
+var cp = 0.3
+var zoom = 11.0
 var maxs = 28.0
 var acc = 1.0
 var brk = 1.0
@@ -55,6 +57,24 @@ var lp
 var lp_box
 var touch_ui
 var te_btn
+var wheels_proc = []
+var wheels_mod = []
+var glass = []
+var glass_proc = []
+var driver_nodes = []
+var cabn
+var steer_wheel
+var hand_l
+var hand_r
+var sh_l
+var sh_r
+var arm_l
+var arm_r
+var ly = 0.0
+var lpit = 0.0
+var tbs = []
+var fingers = {}
+var tb_on = {}
 
 func _ready():
 	randomize()
@@ -72,6 +92,7 @@ func _ready():
 	if data == null:
 		data = []
 	load_game()
+	unlock_all()
 	var env = Environment.new()
 	env.background_mode = Environment.BG_SKY
 	var sky = Sky.new()
@@ -91,6 +112,7 @@ func _ready():
 	add_child(sun)
 	cam = Camera3D.new()
 	cam.far = 1500.0
+	cam.near = 0.05
 	cam.current = true
 	add_child(cam)
 	build_world()
@@ -124,7 +146,12 @@ func box(par, size, c, p, rot = Vector3.ZERO):
 	par.add_child(mi)
 	return mi
 
-func wheel(par, x, y, z, r, w):
+func wheel(par, x, y, z, r, w, front = false):
+	var st = Node3D.new()
+	st.position = Vector3(x, y, z)
+	par.add_child(st)
+	var sp = Node3D.new()
+	st.add_child(sp)
 	var m = MeshInstance3D.new()
 	var cm = CylinderMesh.new()
 	cm.top_radius = r
@@ -135,8 +162,10 @@ func wheel(par, x, y, z, r, w):
 	m.mesh = cm
 	m.material_override = mat(0x151515)
 	m.rotation_degrees = Vector3(0, 0, 90)
-	m.position = Vector3(x, y, z)
-	par.add_child(m)
+	sp.add_child(m)
+	for i in 2:
+		box(sp, Vector3(w + 0.04, r * 1.3, r * 0.14), 0xb8bcc0, Vector3.ZERO, Vector3(i * PI / 2.0, 0, 0))
+	wheels_proc.append({"sp": sp, "st": st if front else null, "r": r})
 
 func glow(c, a):
 	var m = StandardMaterial3D.new()
@@ -279,8 +308,8 @@ func build_truck():
 	cab_mat.albedo_color = Color.hex(0xf2f2f2ff)
 	box(proc, Vector3(2.5, 1.9, 2.5), 0xf2f2f2, Vector3(0, 2.2, 2.3)).material_override = cab_mat
 	box(proc, Vector3(2.5, 1.7, 1.9), 0xf2f2f2, Vector3(0, 4.0, 1.9)).material_override = cab_mat
-	box(proc, Vector3(2.54, 1, 1.2), 0x23343f, Vector3(0, 4.0, 2.1))
-	box(proc, Vector3(2.3, 1.3, 0.08), 0x23343f, Vector3(0, 3.95, 2.9), Vector3(-0.2, 0, 0))
+	glass_proc.append(box(proc, Vector3(2.54, 1, 1.2), 0x23343f, Vector3(0, 4.0, 2.1)))
+	glass_proc.append(box(proc, Vector3(2.3, 1.3, 0.08), 0x23343f, Vector3(0, 3.95, 2.9), Vector3(-0.2, 0, 0)))
 	box(proc, Vector3(2.4, 0.5, 1.7), 0xeeeeee, Vector3(0, 5.0, 1.5))
 	box(proc, Vector3(2.1, 1.1, 0.1), 0x222222, Vector3(0, 2.1, 3.57))
 	box(proc, Vector3(2.0, 0.12, 0.12), 0xc9ced2, Vector3(0, 2.1, 3.62), Vector3(0, 0, 0.6))
@@ -289,8 +318,8 @@ func build_truck():
 	for x in [-0.95, 0.95]:
 		box(proc, Vector3(0.45, 0.25, 0.1), 0xfff6c8, Vector3(x, 2.75, 3.57))
 		box(proc, Vector3(0.5, 0.05, 0.12), 0xffffff, Vector3(x, 2.95, 3.58))
-	for p in [[1.25, 3.0], [-1.25, 3.0], [1.2, -1.2], [-1.2, -1.2], [1.2, -2.5], [-1.2, -2.5]]:
-		wheel(proc, p[0], 0.6, p[1], 0.6, 0.42)
+	for p in [[1.25, 3.0, 1], [-1.25, 3.0, 1], [1.2, -1.2], [-1.2, -1.2], [1.2, -2.5], [-1.2, -2.5]]:
+		wheel(proc, p[0], 0.6, p[1], 0.6, 0.42, p.size() > 2)
 	box(proc, Vector3(1.7, 0.2, 1.7), 0x333333, Vector3(0, 1.35, -1.5))
 	for x in [-1, 1]:
 		box(trailer, Vector3(0.25, 0.35, 12.4), 0x2a2a2a, Vector3(x, 1.45, -6.3))
@@ -303,6 +332,7 @@ func build_truck():
 			wheel(trailer, x, 0.55, zz, 0.55, 0.4)
 	load_mesh = box(trailer, Vector3(2.6, 2.6, 12.2), 0x1f4e9c, Vector3(0, 3.05, -6.3))
 	load_mesh.visible = false
+	build_interior()
 
 func build_model(d):
 	var root = Node3D.new()
@@ -340,6 +370,8 @@ func build_model(d):
 		var mi = MeshInstance3D.new()
 		mi.mesh = st.commit()
 		mi.material_override = m
+		if int(p["t"]) == 1:
+			glass.append(mi)
 		root.add_child(mi)
 	return root
 
@@ -349,6 +381,8 @@ func set_truck(id):
 		model.queue_free()
 		model = null
 	body_mats = []
+	wheels_mod = []
+	glass = glass_proc.duplicate()
 	var d = null
 	for t in data:
 		if t["id"] == id:
@@ -357,9 +391,98 @@ func set_truck(id):
 	if d:
 		model = build_model(d)
 		truck.add_child(model)
+		add_hubs(model, id)
 	hz = HZS.get(id, 1.5)
+	cabn.position = CABS.get(id, CABS["fh540"])
 	apply_paint()
 	apply_upg()
+
+func add_hubs(par, id):
+	for hb in HUBS.get(id, []):
+		for sx in [-1, 1]:
+			var st = Node3D.new()
+			st.position = Vector3(sx * 1.22, 0.52, hb[0])
+			par.add_child(st)
+			var sp = Node3D.new()
+			st.add_child(sp)
+			for i in 2:
+				box(sp, Vector3(0.08, 0.7, 0.09), 0xc9ced2, Vector3.ZERO, Vector3(i * PI / 2.0, 0, 0))
+			wheels_mod.append({"sp": sp, "st": st if hb[1] else null, "r": 0.5})
+
+func mk_hand(par, p):
+	var m = MeshInstance3D.new()
+	var sm = SphereMesh.new()
+	sm.radius = 0.06
+	sm.height = 0.12
+	m.mesh = sm
+	m.material_override = mat(0xd9a679)
+	m.position = p
+	par.add_child(m)
+	return m
+
+func mk_arm():
+	var a = Node3D.new()
+	cabn.add_child(a)
+	box(a, Vector3(0.09, 0.09, 1.0), 0x1d4e9e, Vector3(0, 0, -0.5))
+	return a
+
+func build_interior():
+	cabn = Node3D.new()
+	truck.add_child(cabn)
+	for sx in [0.0, -1.2]:
+		box(cabn, Vector3(0.52, 0.14, 0.55), 0x2f3338, Vector3(sx, -0.08, 0.0))
+		box(cabn, Vector3(0.52, 0.75, 0.14), 0x2f3338, Vector3(sx, 0.32, -0.3), Vector3(-0.1, 0, 0))
+		box(cabn, Vector3(0.34, 0.2, 0.1), 0x2a2e33, Vector3(sx, 0.8, -0.33))
+	box(cabn, Vector3(2.3, 0.05, 2.0), 0x1a1c1e, Vector3(-0.6, -0.52, 0.3))
+	box(cabn, Vector3(2.2, 0.32, 0.5), 0x1c1d20, Vector3(-0.6, 0.52, 1.0))
+	box(cabn, Vector3(0.55, 0.22, 0.06), 0x0b2a3a, Vector3(0.0, 0.76, 0.78), Vector3(-0.3, 0, 0))
+	for sx in [0.14, -0.14]:
+		box(cabn, Vector3(0.18, 0.16, 0.5), 0x2a3a55, Vector3(sx, 0.02, 0.28))
+	driver_nodes.append(box(cabn, Vector3(0.48, 0.62, 0.26), 0x1d4e9e, Vector3(0, 0.42, -0.12)))
+	var hd = MeshInstance3D.new()
+	var hm = SphereMesh.new()
+	hm.radius = 0.11
+	hm.height = 0.22
+	hd.mesh = hm
+	hd.material_override = mat(0xd9a679)
+	hd.position = Vector3(0, 0.88, -0.08)
+	cabn.add_child(hd)
+	driver_nodes.append(hd)
+	var piv = Node3D.new()
+	piv.position = Vector3(0, 0.5, 0.62)
+	piv.rotation.x = deg_to_rad(-65.0)
+	cabn.add_child(piv)
+	steer_wheel = Node3D.new()
+	piv.add_child(steer_wheel)
+	var tm = TorusMesh.new()
+	tm.inner_radius = 0.17
+	tm.outer_radius = 0.21
+	var tmi = MeshInstance3D.new()
+	tmi.mesh = tm
+	tmi.material_override = mat(0x15161a)
+	steer_wheel.add_child(tmi)
+	box(steer_wheel, Vector3(0.38, 0.03, 0.05), 0x15161a, Vector3.ZERO)
+	box(steer_wheel, Vector3(0.05, 0.03, 0.19), 0x15161a, Vector3(0, 0, 0.1))
+	hand_l = mk_hand(steer_wheel, Vector3(0.19, 0, 0))
+	hand_r = mk_hand(steer_wheel, Vector3(-0.19, 0, 0))
+	sh_l = Node3D.new()
+	sh_l.position = Vector3(0.22, 0.62, -0.15)
+	cabn.add_child(sh_l)
+	sh_r = Node3D.new()
+	sh_r.position = Vector3(-0.22, 0.62, -0.15)
+	cabn.add_child(sh_r)
+	arm_l = mk_arm()
+	arm_r = mk_arm()
+
+func update_interior():
+	steer_wheel.rotation.y = steer * 3.2
+	for a in [[arm_l, sh_l, hand_l], [arm_r, sh_r, hand_r]]:
+		var sp = a[1].global_position
+		var hp = a[2].global_position
+		a[0].global_position = sp
+		a[0].scale = Vector3.ONE
+		a[0].look_at(hp)
+		a[0].scale = Vector3(1, 1, sp.distance_to(hp))
 
 func apply_paint():
 	var o = own.get(show_id, null)
@@ -491,50 +614,96 @@ func _process(dt):
 		cranes[i].position.z = -73.0 + 27.0 * sin(t * 0.25 + i)
 	if Input.is_action_just_pressed("cam"):
 		cab_view = not cab_view
+		ly = 0.0
+		lpit = 0.0
 	if Input.is_action_just_pressed("reset") and started:
 		pos = Vector3(4, 0, 182)
 		h = PI
 		th = PI
 		speed = 0.0
+	var cv = cab_view and started
+	for g in glass:
+		if is_instance_valid(g):
+			g.visible = not cv
+	for n in driver_nodes:
+		n.visible = not cv
 	if started:
 		drive(dt)
 		mission(dt)
 		sync_truck()
+		for w in wheels_proc + wheels_mod:
+			w["sp"].rotation.x = fposmod(w["sp"].rotation.x + speed * dt / w["r"], TAU)
+			if w["st"]:
+				w["st"].rotation.y = steer
+		update_interior()
 		near_shop = Vector2(pos.x + 45.0, pos.z - 150.0).length() < 9.0 and absf(speed) < 2.0
 		if near_shop:
 			hud.text += "\n" + ("Toque em ENTRAR" if touch else "Tecle E") + " · Garagem Suape"
 			if Input.is_action_just_pressed("enter"):
 				started = false
 				lobby("home")
-		if Input.is_action_pressed("hand") == false and absf(speed) < 0.01:
-			pass
-		yaw = yaw * maxf(0.0, 1.0 - dt * 1.5) if absf(speed) > 1.0 else yaw
+		if absf(speed) > 1.0:
+			yaw = yaw * maxf(0.0, 1.0 - dt * 1.5)
 		ch += wrapf(h - ch, -PI, PI) * minf(1.0, dt * 3.0)
-		if cab_view:
-			cam.global_position = truck.to_global(Vector3(0.6, 3.9, 2.4))
-			cam.look_at(truck.to_global(Vector3(0.6, 3.7, 30.0)))
+		if cv:
+			var eye = truck.to_global(cabn.position + Vector3(0, 0.78, 0.1))
+			cam.global_position = eye
+			cam.look_at(eye + fwd(h + ly) * cos(lpit) + Vector3(0, sin(lpit), 0))
 		else:
 			var ay = ch + yaw
-			cam.global_position = pos - fwd(ay) * zoom * cos(cp) + Vector3(0, zoom * sin(cp), 0)
-			cam.look_at(pos + fwd(ay) * 6.0 + Vector3(0, 2, 0))
+			cam.global_position = pos - fwd(ay) * zoom * cos(cp) + Vector3(0, zoom * sin(cp) + 1.0, 0)
+			cam.look_at(pos + fwd(ay) * 5.0 + Vector3(0, 2.2, 0))
 	else:
 		sync_truck()
+		update_interior()
 		var a = t * 0.35
 		cam.global_position = pos + Vector3(sin(a) * 11.0, 3.2, cos(a) * 11.0)
 		cam.look_at(pos + Vector3(0, 1.8, -1))
 	if touch:
 		touch_ui.visible = started
-		te_btn.visible = near_shop
+		if is_instance_valid(te_btn):
+			te_btn.visible = near_shop
 
 func _unhandled_input(e):
 	if e is InputEventMouseMotion and (e.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0:
-		yaw -= e.relative.x * 0.005
-		cp = clampf(cp + e.relative.y * 0.005, 0.05, 1.3)
+		if touch and e.position.y > get_viewport().get_visible_rect().size.y * 0.6:
+			return
+		if cab_view and started:
+			ly = clampf(ly - e.relative.x * 0.004, -2.4, 2.4)
+			lpit = clampf(lpit - e.relative.y * 0.004, -0.7, 0.7)
+		else:
+			yaw -= e.relative.x * 0.005
+			cp = clampf(cp + e.relative.y * 0.005, 0.05, 1.3)
 	elif e is InputEventMouseButton and e.pressed:
 		if e.button_index == MOUSE_BUTTON_WHEEL_UP:
-			zoom = maxf(10.0, zoom - 1.5)
+			zoom = maxf(6.0, zoom - 1.0)
 		elif e.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-			zoom = minf(45.0, zoom + 1.5)
+			zoom = minf(30.0, zoom + 1.0)
+
+func over_tb(p):
+	for tb in tbs:
+		if tb[0].visible and tb[0].get_global_rect().has_point(p):
+			return true
+	return false
+
+func _input(e):
+	if not touch:
+		return
+	if e is InputEventScreenTouch:
+		if e.pressed:
+			fingers[e.index] = e.position
+		else:
+			fingers.erase(e.index)
+	elif e is InputEventScreenDrag:
+		if started and not over_tb(e.position):
+			yaw -= e.relative.x * 0.005
+			cp = clampf(cp + e.relative.y * 0.005, 0.05, 1.3)
+		fingers[e.index] = e.position
+
+func unlock_all():
+	for c in CAT:
+		if not own.has(c[0]):
+			own[c[0]] = {"paint": -1, "mo": 0, "fr": 0, "pn": 0}
 
 # ---------- salvar ----------
 func save_game():
@@ -553,22 +722,50 @@ func load_game():
 		show_id = cur
 
 # ---------- interface ----------
-func tbtn(txt, act, ax, ay, ox, oy, w, hh):
-	var b = Button.new()
-	b.text = txt
-	b.focus_mode = Control.FOCUS_NONE
-	b.anchor_left = ax
-	b.anchor_right = ax
-	b.anchor_top = ay
-	b.anchor_bottom = ay
-	b.offset_left = ox
-	b.offset_top = oy
-	b.offset_right = ox + w
-	b.offset_bottom = oy + hh
-	b.button_down.connect(func(): Input.action_press(act))
-	b.button_up.connect(func(): Input.action_release(act))
-	touch_ui.add_child(b)
-	return b
+func build_touch():
+	for c in touch_ui.get_children():
+		c.queue_free()
+	var vs = get_viewport().get_visible_rect().size
+	var b = vs.y * 0.2
+	var g = b * 0.12
+	var yb = vs.y - b * 0.5 - g
+	var defs = [
+		["◀", "left", b * 0.5 + g, yb, b, b],
+		["▶", "right", b * 1.5 + g * 2.0, yb, b, b],
+		["▲", "acc", vs.x - b * 0.5 - g, yb, b, b],
+		["▼", "brk", vs.x - b * 1.5 - g * 2.0, yb, b, b],
+		["FREIO", "hand", vs.x - b * 2.5 - g * 3.0, yb, b, b],
+		["CÂM", "cam", vs.x - b * 0.5 - g, yb - b * 1.1, b, b * 0.7],
+		["ENTRAR", "enter", b * 1.0 + g, yb - b * 1.1, b * 1.6, b * 0.7]]
+	te_btn = null
+	for d in defs:
+		var tb = TouchScreenButton.new()
+		tb.action = d[1]
+		tb.position = Vector2(d[2], d[3])
+		var rs = RectangleShape2D.new()
+		rs.size = Vector2(d[4], d[5])
+		tb.shape = rs
+		tb.passby_press = true
+		var bg = ColorRect.new()
+		bg.size = Vector2(d[4], d[5])
+		bg.position = -bg.size / 2.0
+		bg.color = Color(0.05, 0.1, 0.15, 0.6)
+		bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var lb = Label.new()
+		lb.text = d[0]
+		lb.add_theme_font_size_override("font_size", int(b * 0.34))
+		lb.size = bg.size
+		lb.position = bg.position
+		lb.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		lb.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		lb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tb.add_child(bg)
+		tb.add_child(lb)
+		tb.pressed.connect(func(): bg.color = Color(0.95, 0.7, 0.0, 0.75))
+		tb.released.connect(func(): bg.color = Color(0.05, 0.1, 0.15, 0.6))
+		touch_ui.add_child(tb)
+		if d[1] == "enter":
+			te_btn = tb
 
 func build_ui():
 	var layer = CanvasLayer.new()
@@ -600,14 +797,8 @@ func build_ui():
 	touch_ui.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	touch_ui.visible = false
 	if touch:
-		tbtn("◀", "left", 0, 1, 20, -110, 90, 90)
-		tbtn("▶", "right", 0, 1, 125, -110, 90, 90)
-		tbtn("▲", "acc", 1, 1, -110, -110, 90, 90)
-		tbtn("▼", "brk", 1, 1, -215, -110, 90, 90)
-		tbtn("FREIO", "hand", 1, 1, -330, -100, 100, 70)
-		tbtn("CÂM", "cam", 1, 1, -110, -210, 90, 70)
-		te_btn = tbtn("ENTRAR", "enter", 0, 1, 20, -210, 150, 70)
-		te_btn.visible = false
+		build_touch()
+		get_viewport().size_changed.connect(build_touch)
 
 func lab(t, par = null):
 	var l = Label.new()
@@ -638,6 +829,8 @@ func lobby(tab):
 		lab("Simulador de Porto de Contêineres")
 		lab("Caminhoneiro no Brasil · Porto de Suape (PE)")
 		lab(info)
+		if data.size() == 0:
+			lab("Aviso: os modelos 3D não carregaram (trucks.json)")
 		bt("Continuar" if lobby_in else "Jogar", start_game)
 		bt("Garagem", func(): lobby("garage"))
 		bt("Loja de caminhões", func(): lobby("shop"))
