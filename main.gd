@@ -5,6 +5,17 @@ const CAT = [["fh540", "Volvo FH 540", 0], ["volvo750", "Volvo FH 750", 1250000]
 const PAL = [-1, 0xc0392b, 0x1f4e9c, 0x2f7d4f, 0xe07b1a, 0x222222, 0xd9d9d9, 0xf2c200]
 const CABS = {"fh540": Vector3(0.6, 1.85, 2.1), "volvo750": Vector3(0.6, 1.8, 2.5), "vw24280": Vector3(0.55, 1.2, 2.85), "cam3": Vector3(0.6, 1.6, 2.5)}
 const HUBS = {"volvo750": [[2.75, true], [-0.4, false]], "vw24280": [[3.3, true], [-2.1, false], [-3.4, false]], "cam3": [[3.1, true], [0.0, false]]}
+const CITYDEF = [["Recife", "Brasil", 40, 5, 6], ["João Pessoa", "Brasil", 115, 0, 5], ["Natal", "Brasil", 290, -20, 5], ["Fortaleza", "Brasil", 515, -385, 6], ["Maceió", "Brasil", -140, -85, 5], ["Salvador", "Brasil", -510, -385, 7], ["Brasília", "Brasil", -820, -1420, 6], ["Rio de Janeiro", "Brasil", -1600, -910, 8], ["São Paulo", "Brasil", -1690, -1280, 9], ["Buenos Aires", "Argentina", -2890, -2570, 9], ["Montevidéu", "Uruguai", -2930, -2330, 5], ["Assunção", "Paraguai", -1860, -2500, 5], ["La Paz", "Bolívia", -890, -3650, 5], ["Lima", "Peru", -400, -4610, 8], ["Bogotá", "Colômbia", 1440, -4300, 8]]
+const DEAL = ["Recife", "Fortaleza", "Salvador", "Brasília", "Rio de Janeiro", "São Paulo"]
+const SHOPN = ["Supermercado", "Padaria", "Farmácia", "Borracharia", "Oficina Mecânica", "Restaurante", "Autopeças", "Banco", "Hotel", "Churrascaria", "Loja de Pneus", "Lanchonete"]
+const CARGO = ["Eletrônicos", "Alimentos", "Peças de motor", "Bebidas", "Móveis", "Medicamentos", "Café", "Roupas"]
+const BCOL = [0xcfd2d6, 0xe0cdb0, 0xb9c4cc, 0xd9a79a, 0x9fb0a0]
+const CO = {"Brasil": [1.6, Color(0.36, 0.6, 0.31)], "Argentina": [1.0, Color(0.56, 0.7, 0.85)], "Uruguai": [0.45, Color(0.85, 0.76, 0.48)], "Paraguai": [0.55, Color(0.79, 0.55, 0.55)], "Bolívia": [0.9, Color(0.77, 0.64, 0.35)], "Peru": [1.0, Color(0.79, 0.49, 0.36)], "Colômbia": [0.9, Color(0.88, 0.76, 0.3)]}
+const MX0 = -32000.0
+const MX1 = 62000.0
+const MZ0 = -8000.0
+const MZ1 = 100000.0
+const MIX = 22050.0
 const HZS = {"volvo750": 0.2, "vw24280": 3.2, "cam3": -0.3}
 
 var mats = {}
@@ -71,6 +82,46 @@ var sh_r
 var arm_l
 var arm_r
 var ly = 0.0
+var cfg = {"q": 1, "vol": 70, "sens": 1.0, "mph": 0, "mini": 1, "lights": 1}
+var tod = 9.0
+var fuel = 1.0
+var contract = null
+var offers = []
+var gps = null
+var sel_city = null
+var cities = []
+var roads = []
+var shops = []
+var traffic = []
+var seeds = []
+var tex = {}
+var sky_mat
+var env_ref
+var bmat
+var lamp_mat
+var spots = []
+var K_near = []
+var k_t = 0.0
+var near_obj = null
+var mission_msg = ""
+var arrow_target = null
+var map_open = false
+var map_root
+var bigmap
+var map_info
+var mini
+var arrow_ctrl
+var mapbg
+var pb = null
+var gen_player
+var ph1 = 0.0
+var ph2 = 0.0
+var ph3 = 0.0
+var ph4 = 0.0
+var nz = 0.0
+var tree_cell = Vector2(1e9, 1e9)
+var tree_tr
+var tree_cr
 var lpit = 0.0
 var tbs = []
 var fingers = {}
@@ -79,7 +130,8 @@ var tb_on = {}
 func _ready():
 	randomize()
 	touch = DisplayServer.is_touchscreen_available()
-	var keys = {"acc": [KEY_W, KEY_UP], "brk": [KEY_S, KEY_DOWN], "left": [KEY_A, KEY_LEFT], "right": [KEY_D, KEY_RIGHT], "hand": [KEY_SPACE], "cam": [KEY_C], "reset": [KEY_R], "enter": [KEY_E]}
+	cfg["q"] = 0 if touch else 2
+	var keys = {"acc": [KEY_W, KEY_UP], "brk": [KEY_S, KEY_DOWN], "left": [KEY_A, KEY_LEFT], "right": [KEY_D, KEY_RIGHT], "hand": [KEY_SPACE], "cam": [KEY_C], "reset": [KEY_R], "enter": [KEY_E], "horn": [KEY_H], "map": [KEY_M]}
 	for a in keys:
 		InputMap.add_action(a)
 		for k in keys[a]:
@@ -92,22 +144,20 @@ func _ready():
 	if data == null:
 		data = []
 	load_game()
-	unlock_all()
-	var env = Environment.new()
-	env.background_mode = Environment.BG_SKY
+	make_textures()
+	env_ref = Environment.new()
+	env_ref.background_mode = Environment.BG_SKY
 	var sky = Sky.new()
-	sky.sky_material = ProceduralSkyMaterial.new()
-	env.sky = sky
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.fog_enabled = true
-	env.fog_light_color = Color(0.82, 0.9, 0.94)
-	env.fog_density = 0.0012
+	sky_mat = ProceduralSkyMaterial.new()
+	sky.sky_material = sky_mat
+	env_ref.sky = sky
+	env_ref.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env_ref.fog_enabled = true
+	env_ref.fog_density = 0.0012
 	var we = WorldEnvironment.new()
-	we.environment = env
+	we.environment = env_ref
 	add_child(we)
 	sun = DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-50, -30, 0)
-	sun.shadow_enabled = not touch
 	sun.directional_shadow_max_distance = 160.0
 	add_child(sun)
 	cam = Camera3D.new()
@@ -116,13 +166,20 @@ func _ready():
 	cam.current = true
 	add_child(cam)
 	build_world()
+	build_cities()
+	build_trees()
 	build_truck()
 	ring = make_ring(0xf2b600)
-	shop_ring = make_ring(0x35a7ff)
-	shop_ring.position = Vector3(-45, 0, 150)
+	add_shop(-45, 150, "Garagem Suape", "garagem", "Suape")
+	add_shop(45, 150, "Posto Suape", "posto", "Suape")
+	add_shop(0, 140, "Central de Cargas – Suape", "carga", "Suape")
+	init_traffic()
 	build_ui()
+	setup_audio()
 	set_truck(cur)
 	new_job()
+	apply_cfg()
+	refresh_k()
 	lobby("home")
 
 # ---------- utilidades ----------
@@ -225,15 +282,15 @@ func containers(list, par):
 	var m = StandardMaterial3D.new()
 	m.vertex_color_use_as_albedo = true
 	m.roughness = 0.7
+	m.albedo_texture = tex["cont"]
 	mi.material_override = m
 	par.add_child(mi)
 
 # ---------- mundo ----------
 func build_world():
-	box(self, Vector3(3000, 0.2, 1930), 0x5f7f45, Vector3(0, -0.15, 895))
-	box(self, Vector3(540, 0.1, 270), 0x4a4d50, Vector3(0, -0.05, 65))
-	box(self, Vector3(6000, 0.1, 2000), 0x1f6f9a, Vector3(0, -0.3, -1070))
-	box(self, Vector3(14, 0.06, 900), 0x3b3e41, Vector3(4, 0.0, 630))
+	box(self, Vector3(100000, 0.2, 105070), 0x5f7f45, Vector3(15000, -0.15, 52465)).material_override = tri_mat(tex["grass"], 0.2)
+	box(self, Vector3(540, 0.1, 270), 0x4a4d50, Vector3(0, -0.05, 65)).material_override = tri_mat(tex["asphalt"], 0.25)
+	box(self, Vector3(100000, 0.1, 20000), 0x1f6f9a, Vector3(15000, -0.3, -10070))
 	box(self, Vector3(540, 1, 1), 0x777777, Vector3(0, 0.3, -69.5))
 	var lst = []
 	for bx in [-128, -62, 62, 128]:
@@ -333,6 +390,7 @@ func build_truck():
 	load_mesh = box(trailer, Vector3(2.6, 2.6, 12.2), 0x1f4e9c, Vector3(0, 3.05, -6.3))
 	load_mesh.visible = false
 	build_interior()
+	build_lights()
 
 func build_model(d):
 	var root = Node3D.new()
@@ -501,7 +559,7 @@ func apply_upg():
 
 # ---------- jogo ----------
 func push(p, r):
-	for k in K:
+	for k in K_near:
 		var x1 = k[0] - r
 		var x2 = k[1] + r
 		var z1 = k[2] - r
@@ -519,6 +577,14 @@ func push(p, r):
 				p.z = z2
 	return p
 
+func refresh_k():
+	K_near = []
+	for k in K:
+		var dx = maxf(maxf(k[0] - pos.x, pos.x - k[1]), 0.0)
+		var dz = maxf(maxf(k[2] - pos.z, pos.z - k[3]), 0.0)
+		if dx * dx + dz * dz < 22500.0:
+			K_near.append(k)
+
 func drive(dt):
 	var up = Input.is_action_pressed("acc")
 	var dn = Input.is_action_pressed("brk")
@@ -531,9 +597,12 @@ func drive(dt):
 		a = -14.0 * brk if speed > 0.5 else -4.0
 	else:
 		a = -signf(speed) * minf(absf(speed) / dt, 1.8)
+	if fuel <= 0.0 and a > 0.0:
+		a = 0.0
 	if Input.is_action_pressed("hand"):
 		a = -signf(speed) * minf(absf(speed) / dt, 16.0)
 	speed = clampf(speed + a * dt, -6.0, maxs)
+	fuel = maxf(0.0, fuel - absf(speed) * dt / 60000.0)
 	steer += ((l - r) * 0.55 * strg / (1.0 + absf(speed) * 0.06) - steer) * minf(1.0, dt * 5.0)
 	h += speed * tan(steer) / 5.0 * dt
 	pos += fwd(h) * speed * dt
@@ -554,6 +623,19 @@ func drive(dt):
 	if n3 != rr:
 		pos += n3 - rr
 		hit = true
+	tc = pos - fwd(h) * hz - fwd(th) * 6.0
+	for v in traffic:
+		var g = v["g"]
+		if not g.visible or absf(g.position.x - pos.x) > 45.0 or absf(g.position.z - pos.z) > 45.0:
+			continue
+		for c in v["rad"]:
+			var cc = g.position + fwd(g.rotation.y) * c[0]
+			for q in [pos, tc]:
+				var dv = Vector3(q.x - cc.x, 0, q.z - cc.z)
+				var dl = dv.length()
+				if dl < c[1] + 2.2 and dl > 0.001:
+					pos += dv / dl * (c[1] + 2.2 - dl) * 0.6
+					hit = true
 	if hit:
 		speed *= -0.4
 		if hit_cd <= 0.0:
@@ -582,6 +664,7 @@ func mission(dt):
 	jt += dt
 	var tgt = pk if stage == 0 else (dp if stage == 1 else gate)
 	ring.position = tgt
+	arrow_target = tgt
 	var tc = pos - fwd(h) * hz - fwd(th) * 6.0
 	var dc = Vector2(tc.x - tgt.x, tc.z - tgt.z).length()
 	var msg = ""
@@ -598,24 +681,32 @@ func mission(dt):
 			else:
 				stage = 2
 				load_mesh.visible = false
-		msg = ("1/3 Coleta: vá ao círculo amarelo no pátio e pare" if stage == 0 else "2/3 Entrega: leve ao guindaste de cais e pare embaixo") + "  [%d%%]" % int(prog * 100)
+		msg = ("Porto 1/3 Coleta: vá ao círculo amarelo no pátio e pare" if stage == 0 else "Porto 2/3 Entrega: leve ao guindaste de cais e pare embaixo") + "  [%d%%]" % int(prog * 100)
 	else:
-		msg = "3/3 Saída: volte à portaria"
+		msg = "Porto 3/3 Saída: volte à portaria"
 		if Vector2(pos.x - tgt.x, pos.z - tgt.z).length() < 7.0:
 			money += 8000.0 + maxf(0.0, roundf(300.0 - jt)) * 20.0
 			save_game()
 			new_job()
-	var dist = int(Vector2(pos.x - tgt.x, pos.z - tgt.z).length())
-	hud.text = "R$ %s    %d km/h\n%s\nDistância: %d m" % [fmt(money), int(absf(speed) * 3.6), msg, dist]
+	mission_msg = msg + "\nDistância: %d m" % int(Vector2(pos.x - tgt.x, pos.z - tgt.z).length())
 
 func _process(dt):
 	var t = Time.get_ticks_msec() / 1000.0
 	for i in cranes.size():
 		cranes[i].position.z = -73.0 + 27.0 * sin(t * 0.25 + i)
+	update_sky(dt)
+	update_traffic(t)
+	fill_audio()
+	k_t -= dt
+	if k_t <= 0.0:
+		k_t = 0.25
+		refresh_k()
 	if Input.is_action_just_pressed("cam"):
 		cab_view = not cab_view
 		ly = 0.0
 		lpit = 0.0
+	if Input.is_action_just_pressed("map") and started:
+		toggle_map()
 	if Input.is_action_just_pressed("reset") and started:
 		pos = Vector3(4, 0, 182)
 		h = PI
@@ -628,20 +719,28 @@ func _process(dt):
 	for n in driver_nodes:
 		n.visible = not cv
 	if started:
-		drive(dt)
-		mission(dt)
+		near_obj = find_near()
+		if not map_open:
+			drive(dt)
+			if contract == null:
+				mission(dt)
+			else:
+				contract_logic(dt)
+			if near_obj != null and near_obj["t"] == "posto" and absf(speed) < 1.5 and fuel < 1.0:
+				var add = minf(1.0 - fuel, dt * 0.15)
+				fuel += add
+				money = maxf(0.0, money - add * 400.0 * 6.2)
+			if near_obj != null and near_obj["t"] != "posto" and Input.is_action_just_pressed("enter"):
+				open_obj(near_obj)
 		sync_truck()
 		for w in wheels_proc + wheels_mod:
 			w["sp"].rotation.x = fposmod(w["sp"].rotation.x + speed * dt / w["r"], TAU)
 			if w["st"]:
 				w["st"].rotation.y = steer
 		update_interior()
-		near_shop = Vector2(pos.x + 45.0, pos.z - 150.0).length() < 9.0 and absf(speed) < 2.0
-		if near_shop:
-			hud.text += "\n" + ("Toque em ENTRAR" if touch else "Tecle E") + " · Garagem Suape"
-			if Input.is_action_just_pressed("enter"):
-				started = false
-				lobby("home")
+		refresh_trees()
+		near_shop = near_obj != null and near_obj["t"] != "posto"
+		update_hud()
 		if absf(speed) > 1.0:
 			yaw = yaw * maxf(0.0, 1.0 - dt * 1.5)
 		ch += wrapf(h - ch, -PI, PI) * minf(1.0, dt * 3.0)
@@ -654,26 +753,35 @@ func _process(dt):
 			cam.global_position = pos - fwd(ay) * zoom * cos(cp) + Vector3(0, zoom * sin(cp) + 1.0, 0)
 			cam.look_at(pos + fwd(ay) * 5.0 + Vector3(0, 2.2, 0))
 	else:
+		near_shop = false
 		sync_truck()
 		update_interior()
 		var a = t * 0.35
 		cam.global_position = pos + Vector3(sin(a) * 11.0, 3.2, cos(a) * 11.0)
 		cam.look_at(pos + Vector3(0, 1.8, -1))
 	if touch:
-		touch_ui.visible = started
+		touch_ui.visible = started and not map_open
 		if is_instance_valid(te_btn):
 			te_btn.visible = near_shop
+	arrow_ctrl.visible = started and (gps != null or arrow_target != null) and not map_open
+	if started:
+		if gps != null:
+			arrow_target = gps
+		arrow_ctrl.queue_redraw()
+		mini.queue_redraw()
+	if map_open:
+		bigmap.queue_redraw()
 
 func _unhandled_input(e):
 	if e is InputEventMouseMotion and (e.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0:
 		if touch and e.position.y > get_viewport().get_visible_rect().size.y * 0.6:
 			return
 		if cab_view and started:
-			ly = clampf(ly - e.relative.x * 0.004, -2.4, 2.4)
-			lpit = clampf(lpit - e.relative.y * 0.004, -0.7, 0.7)
+			ly = clampf(ly - e.relative.x * 0.004 * cfg["sens"], -2.4, 2.4)
+			lpit = clampf(lpit - e.relative.y * 0.004 * cfg["sens"], -0.7, 0.7)
 		else:
-			yaw -= e.relative.x * 0.005
-			cp = clampf(cp + e.relative.y * 0.005, 0.05, 1.3)
+			yaw -= e.relative.x * 0.005 * cfg["sens"]
+			cp = clampf(cp + e.relative.y * 0.005 * cfg["sens"], 0.05, 1.3)
 	elif e is InputEventMouseButton and e.pressed:
 		if e.button_index == MOUSE_BUTTON_WHEEL_UP:
 			zoom = maxf(6.0, zoom - 1.0)
@@ -696,8 +804,8 @@ func _input(e):
 			fingers.erase(e.index)
 	elif e is InputEventScreenDrag:
 		if started and not over_tb(e.position):
-			yaw -= e.relative.x * 0.005
-			cp = clampf(cp + e.relative.y * 0.005, 0.05, 1.3)
+			yaw -= e.relative.x * 0.005 * cfg["sens"]
+			cp = clampf(cp + e.relative.y * 0.005 * cfg["sens"], 0.05, 1.3)
 		fingers[e.index] = e.position
 
 func unlock_all():
@@ -705,12 +813,728 @@ func unlock_all():
 		if not own.has(c[0]):
 			own[c[0]] = {"paint": -1, "mo": 0, "fr": 0, "pn": 0}
 
+# ---------- texturas ----------
+func hsh(a, b):
+	var q = sin(a * 127.1 + b * 311.7) * 43758.5453
+	return q - floor(q)
+
+func px_tex(w, hh, fn):
+	var im = Image.create(w, hh, false, Image.FORMAT_RGB8)
+	for y in hh:
+		for x in w:
+			im.set_pixel(x, y, Callable(self, fn).call(x, y))
+	return ImageTexture.create_from_image(im)
+
+func tx_asphalt(x, y):
+	var v = 0.22 + randf() * 0.1
+	return Color(v, v, v * 1.05)
+
+func tx_grass(x, y):
+	return Color(0.3 + randf() * 0.1, 0.45 + randf() * 0.12, 0.2)
+
+func tx_road(x, y):
+	var v = 0.22 + randf() * 0.08
+	var c = Color(v, v, v * 1.05)
+	if (x >= 2 and x <= 3) or (x >= 60 and x <= 61):
+		c = Color(0.92, 0.92, 0.9)
+	if x >= 31 and x <= 32 and y < 32:
+		c = Color(0.95, 0.85, 0.3)
+	return c
+
+func tx_cont(x, y):
+	var v = 0.88 if (x % 4) < 2 else 1.0
+	if y < 3 or y > 60:
+		v = 0.6
+	if randf() < 0.01:
+		v *= 0.7
+	return Color(v, v, v)
+
+func tx_fac(x, y):
+	if (x % 8) >= 2 and (x % 8) <= 5 and (y % 8) >= 2 and (y % 8) <= 5:
+		return Color(0.29, 0.38, 0.46)
+	return Color(0.9, 0.9, 0.88)
+
+func tx_win(x, y):
+	if (x % 8) >= 2 and (x % 8) <= 5 and (y % 8) >= 2 and (y % 8) <= 5 and hsh(int(x / 8), int(y / 8)) < 0.45:
+		return Color(1.0, 0.85, 0.5)
+	return Color(0, 0, 0)
+
+func make_textures():
+	tex["asphalt"] = px_tex(64, 64, "tx_asphalt")
+	tex["grass"] = px_tex(128, 128, "tx_grass")
+	tex["road"] = px_tex(64, 64, "tx_road")
+	tex["cont"] = px_tex(64, 64, "tx_cont")
+	tex["fac"] = px_tex(64, 64, "tx_fac")
+	tex["win"] = px_tex(64, 64, "tx_win")
+	bmat = StandardMaterial3D.new()
+	bmat.albedo_texture = tex["fac"]
+	bmat.vertex_color_use_as_albedo = true
+	bmat.emission_enabled = true
+	bmat.emission_texture = tex["win"]
+	bmat.emission_energy_multiplier = 0.0
+	lamp_mat = StandardMaterial3D.new()
+	lamp_mat.albedo_color = Color(1, 0.95, 0.7)
+	lamp_mat.emission_enabled = true
+	lamp_mat.emission = Color(1, 0.9, 0.6)
+	lamp_mat.emission_energy_multiplier = 0.0
+	var seed_list = []
+	for d in CITYDEF:
+		seed_list.append([-d[2] * 20.0, maxf(330.0, -d[3] * 20.0 + 250.0), d[1]])
+	seed_list.append([-5000.0, 40000.0, "Brasil"])
+	seed_list.append([6000.0, 18000.0, "Brasil"])
+	seed_list.append([0.0, 55000.0, "Brasil"])
+	seeds = seed_list
+	var im = Image.create(110, 96, false, Image.FORMAT_RGB8)
+	var own_map = []
+	for j in 96:
+		for i in 110:
+			var z = MZ1 - (i + 0.5) / 110.0 * (MZ1 - MZ0)
+			var x = MX0 + (j + 0.5) / 96.0 * (MX1 - MX0)
+			var best = 1e18
+			var bs = ""
+			if z >= -70.0:
+				for sd in seeds:
+					var dd = Vector2(x - sd[0], z - sd[1]).length() / CO[sd[2]][0]
+					if dd < best:
+						best = dd
+						bs = sd[2]
+			own_map.append(bs)
+	for k in own_map.size():
+		var i = k % 110
+		var j = k / 110
+		var o = own_map[k]
+		var edge = (i < 109 and own_map[k + 1] != o) or (k + 110 < own_map.size() and own_map[k + 110] != o)
+		var c = Color(0.2, 0.4, 0.58) if o == "" else CO[o][1]
+		if edge:
+			c = Color(0.16, 0.2, 0.16)
+		im.set_pixel(i, j, c)
+	mapbg = ImageTexture.create_from_image(im)
+
+func tri_mat(t, sc):
+	var m = StandardMaterial3D.new()
+	m.albedo_texture = t
+	m.uv1_triplanar = true
+	m.uv1_world_triplanar = true
+	m.uv1_scale = Vector3(sc, sc, sc)
+	m.roughness = 0.9
+	return m
+
+# ---------- cidades, estradas, lojas ----------
+func segd(px, pz, r):
+	var dx = r[2] - r[0]
+	var dz = r[3] - r[1]
+	var t = clampf(((px - r[0]) * dx + (pz - r[1]) * dz) / (dx * dx + dz * dz), 0.0, 1.0)
+	return Vector2(r[0] + t * dx - px, r[1] + t * dz - pz).length()
+
+func near_road(x, z, d):
+	for r in roads:
+		if segd(x, z, r) < d:
+			return true
+	return false
+
+func near_city(x, z):
+	for c in cities:
+		if Vector2(x - c["x"], z - c["z"]).length() < c["R"] + 40.0:
+			return true
+	return false
+
+func sign3(par, text, p, ry, sz, bb = false, col = Color(1, 1, 1)):
+	var l = Label3D.new()
+	l.text = text
+	l.font_size = 48
+	l.pixel_size = 0.03 * sz
+	l.modulate = col
+	l.outline_size = 10
+	l.double_sided = false
+	l.position = p
+	l.rotation.y = ry
+	if bb:
+		l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	par.add_child(l)
+
+func add_shop(x, z, n, t, city):
+	shops.append({"x": x, "z": z, "n": n, "t": t, "city": city})
+	var col = {"loja": 0x35a7ff, "garagem": 0x35a7ff, "posto": 0x2ecc71, "carga": 0xff8c1a}[t]
+	var nm = {"loja": "CONCESSIONÁRIA", "garagem": "GARAGEM", "posto": "POSTO", "carga": "CENTRAL DE CARGAS"}[t]
+	var r = make_ring(col)
+	r.position = Vector3(x, 0, z)
+	sign3(r, nm, Vector3(0, 9, 0), 0.0, 1.6, true, Color.hex((col << 8) | 0xff))
+
+func station_vis(p):
+	box(self, Vector3(18, 0.5, 11), 0xd62020, Vector3(p.x, 7.2, p.z))
+	for sx in [-8.0, 8.0]:
+		box(self, Vector3(0.8, 1.4, 0.6), 0xf2f2f2, Vector3(p.x + sx, 0.7, p.z))
+
+func build_cities():
+	for d in CITYDEF:
+		cities.append({"n": d[0], "c": d[1], "sz": d[4], "x": -d[2] * 20.0, "z": maxf(330.0, -d[3] * 20.0 + 250.0), "R": (d[4] + 0.5) * 64.0})
+	var nodes = [Vector2(4, 182)]
+	for c in cities:
+		nodes.append(Vector2(c["x"], c["z"]))
+	var inn = [0]
+	while inn.size() < nodes.size():
+		var best = 1e18
+		var bi = 0
+		var bj = 0
+		for j in nodes.size():
+			if inn.has(j):
+				continue
+			for i in inn:
+				var dd = nodes[i].distance_to(nodes[j])
+				if dd < best:
+					best = dd
+					bi = i
+					bj = j
+		roads.append([nodes[bi].x, nodes[bi].y, nodes[bj].x, nodes[bj].y])
+		inn.append(bj)
+	for r in roads:
+		var a = Vector3(r[0], 0, r[1])
+		var b = Vector3(r[2], 0, r[3])
+		var L = a.distance_to(b)
+		var m = MeshInstance3D.new()
+		var pm = PlaneMesh.new()
+		pm.size = Vector2(14.0, L)
+		m.mesh = pm
+		var mt = StandardMaterial3D.new()
+		mt.albedo_texture = tex["road"]
+		mt.uv1_scale = Vector3(1, L / 16.0, 1)
+		mt.roughness = 0.9
+		m.material_override = mt
+		m.position = (a + b) / 2.0 + Vector3(0, 0.04, 0)
+		m.rotation.y = atan2(b.x - a.x, b.z - a.z)
+		add_child(m)
+		if L > 6000.0:
+			var dir = (b - a) / L
+			var sp = (a + b) / 2.0 + Vector3(-dir.z, 0, dir.x) * 22.0
+			station_vis(sp)
+			add_shop(sp.x, sp.z, "Posto rodoviário", "posto", "")
+	for x in range(-220, 221, 55):
+		for z in [-45, 48, 125]:
+			box(self, Vector3(0.5, 24, 0.5), 0x888888, Vector3(x, 12, z))
+			box(self, Vector3(3, 0.5, 1.2), 0xfff3c0, Vector3(x, 24.3, z)).material_override = lamp_mat
+	for c in cities:
+		city_build(c)
+
+func city_build(c):
+	var pt = 64.0
+	var rad = c["sz"]
+	var ls = []
+	for i in range(-rad, rad):
+		for j in range(-rad, rad):
+			var bx = c["x"] + (i + 0.5) * pt
+			var bz = c["z"] + (j + 0.5) * pt
+			var dd = Vector2(i + 0.5, j + 0.5).length()
+			if dd > rad or hsh(bx, bz) < 0.12 or near_road(bx, bz, 26.0):
+				continue
+			var w = 26.0 + hsh(bz, bx) * 8.0
+			var hh = (8.0 + hsh(bx + 3.0, bz) * 40.0) * (1.6 - dd / rad) * (c["sz"] / 4.0)
+			ls.append([bx, bz, w, hh, BCOL[int(hsh(bx, bz + 7.0) * 5.0)]])
+	var sg = Node3D.new()
+	add_child(sg)
+	c["sg"] = sg
+	if DEAL.has(c["n"]):
+		var bi = -1
+		var bd = 1e9
+		for k in ls.size():
+			var dd = Vector2(ls[k][0] - c["x"], ls[k][1] - c["z"]).length()
+			if dd > 70.0 and dd < bd:
+				bd = dd
+				bi = k
+		if bi >= 0:
+			var b = ls[bi]
+			ls.remove_at(bi)
+			var br = "VW Caminhões" if DEAL.find(c["n"]) % 2 == 1 else "Concessionária Volvo"
+			box(sg, Vector3(b[2], 10, b[2]), 0xf4f4f4, Vector3(b[0], 5, b[1]))
+			box(sg, Vector3(b[2] + 0.4, 4.5, b[2] - 6.0), 0x203a55, Vector3(b[0] - 0.1, 3, b[1]))
+			box(sg, Vector3(b[2] + 1.0, 0.8, b[2] + 1.0), 0xd62020, Vector3(b[0], 10.4, b[1]))
+			sign3(sg, br, Vector3(b[0] - b[2] / 2.0 - 0.3, 7.6, b[1]), -PI / 2.0, 2.2)
+			K.append([b[0] - b[2] / 2.0, b[0] + b[2] / 2.0, b[1] - b[2] / 2.0, b[1] + b[2] / 2.0])
+			add_shop(b[0] - 32.0, b[1], br + " – " + c["n"], "loja", c["n"])
+	for b in ls:
+		K.append([b[0] - b[2] / 2.0, b[0] + b[2] / 2.0, b[1] - b[2] / 2.0, b[1] + b[2] / 2.0])
+		if hsh(b[0] + 1.0, b[1]) < 0.16:
+			var nm = SHOPN[int(hsh(b[1], b[0] + 2.0) * SHOPN.size())]
+			sign3(sg, nm, Vector3(b[0], 3.6, b[1] + b[2] / 2.0 + 0.15), 0.0, 1.0)
+			sign3(sg, nm, Vector3(b[0], 3.6, b[1] - b[2] / 2.0 - 0.15), PI, 1.0)
+	var mm = MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = BoxMesh.new()
+	mm.instance_count = ls.size()
+	for k in ls.size():
+		var b = ls[k]
+		mm.set_instance_transform(k, Transform3D(Basis().scaled(Vector3(b[2], b[3], b[2])), Vector3(b[0], b[3] / 2.0, b[1])))
+		mm.set_instance_color(k, Color.hex((b[4] << 8) | 0xff))
+	var mi = MultiMeshInstance3D.new()
+	mi.multimesh = mm
+	mi.material_override = bmat
+	add_child(mi)
+	c["mm"] = mi
+	var dm = MeshInstance3D.new()
+	var cy = CylinderMesh.new()
+	cy.top_radius = c["R"]
+	cy.bottom_radius = c["R"]
+	cy.height = 0.05
+	dm.mesh = cy
+	dm.material_override = tri_mat(tex["asphalt"], 0.25)
+	dm.position = Vector3(c["x"], 0.02, c["z"])
+	add_child(dm)
+	add_shop(c["x"], c["z"], "Central de Cargas – " + c["n"], "carga", c["n"])
+	var sp = Vector3(c["x"] - 64.0, 0, c["z"] + 32.0)
+	station_vis(sp)
+	add_shop(sp.x, sp.z, "Posto – " + c["n"], "posto", c["n"])
+
+func build_trees():
+	var t1 = MultiMesh.new()
+	t1.transform_format = MultiMesh.TRANSFORM_3D
+	var cm = CylinderMesh.new()
+	cm.top_radius = 0.3
+	cm.bottom_radius = 0.4
+	cm.height = 4.0
+	t1.mesh = cm
+	t1.instance_count = 300
+	tree_tr = MultiMeshInstance3D.new()
+	tree_tr.multimesh = t1
+	tree_tr.material_override = mat(0x6b4a2b)
+	add_child(tree_tr)
+	var t2 = MultiMesh.new()
+	t2.transform_format = MultiMesh.TRANSFORM_3D
+	var sm = SphereMesh.new()
+	sm.radius = 3.0
+	sm.height = 6.0
+	sm.radial_segments = 8
+	sm.rings = 4
+	t2.mesh = sm
+	t2.instance_count = 300
+	tree_cr = MultiMeshInstance3D.new()
+	tree_cr.multimesh = t2
+	tree_cr.material_override = mat(0x2f6b2f)
+	add_child(tree_cr)
+
+func refresh_trees():
+	var cx = roundi(pos.x / 30.0)
+	var cz = roundi(pos.z / 30.0)
+	if Vector2(cx, cz) == tree_cell:
+		return
+	tree_cell = Vector2(cx, cz)
+	var n = 0
+	for i in range(-8, 9):
+		for j in range(-8, 9):
+			var gx = cx + i
+			var gz = cz + j
+			var x = gx * 30.0 + (hsh(gx, gz) - 0.5) * 24.0
+			var z = gz * 30.0 + (hsh(gz, gx) - 0.5) * 24.0
+			if z < -60.0 or (absf(x) < 250.0 and z < 210.0) or hsh(gx + 9.0, gz) < 0.3 or near_road(x, z, 14.0) or near_city(x, z):
+				continue
+			var q = 0.8 + hsh(gx, gz + 5.0) * 0.9
+			var bs = Basis().scaled(Vector3(q, q, q))
+			tree_tr.multimesh.set_instance_transform(n, Transform3D(bs, Vector3(x, 2.0 * q, z)))
+			tree_cr.multimesh.set_instance_transform(n, Transform3D(bs, Vector3(x, 5.5 * q, z)))
+			n += 1
+	tree_tr.multimesh.visible_instance_count = n
+	tree_cr.multimesh.visible_instance_count = n
+
+# ---------- faróis ----------
+func build_lights():
+	for x in [-0.8, 0.8]:
+		var sl = SpotLight3D.new()
+		sl.position = Vector3(x, 2.3, 3.9)
+		sl.rotation.y = PI
+		sl.spot_range = 70.0
+		sl.spot_angle = 32.0
+		sl.light_energy = 4.0
+		sl.visible = false
+		truck.add_child(sl)
+		spots.append(sl)
+	var em = StandardMaterial3D.new()
+	em.albedo_color = Color(1, 0.1, 0.1)
+	em.emission_enabled = true
+	em.emission = Color(1, 0.1, 0.1)
+	em.emission_energy_multiplier = 1.5
+	for x in [-1.1, 1.1]:
+		box(trailer, Vector3(0.3, 0.2, 0.05), 0xff2020, Vector3(x, 1.4, -12.7)).material_override = em
+
+# ---------- sol, noite ----------
+func update_sky(dt):
+	tod = fposmod(tod + dt * 24.0 / 900.0, 24.0)
+	var e = sin((tod - 6.0) / 24.0 * TAU)
+	var day = clampf(e * 2.5 + 0.35, 0.0, 1.0)
+	sun.rotation_degrees = Vector3(-maxf(e, 0.02) * 70.0, (tod - 12.0) * 12.0 - 30.0, 0)
+	sun.light_energy = clampf(e * 1.6, 0.0, 1.1)
+	sun.visible = e > 0.0
+	var top = Color(0.02, 0.03, 0.09).lerp(Color(0.25, 0.5, 0.85), day)
+	var hor = Color(0.05, 0.06, 0.1).lerp(Color(0.75, 0.85, 0.92), day)
+	if e > -0.05 and e < 0.25:
+		hor = hor.lerp(Color(0.95, 0.5, 0.25), 0.5)
+	sky_mat.sky_top_color = top
+	sky_mat.sky_horizon_color = hor
+	sky_mat.ground_horizon_color = hor
+	sky_mat.ground_bottom_color = top * 0.5
+	env_ref.ambient_light_energy = lerpf(0.3, 1.0, day)
+	env_ref.fog_light_color = hor
+	var dark = day < 0.5
+	bmat.emission_energy_multiplier = (1.0 - day) * 1.5
+	lamp_mat.emission_energy_multiplier = (1.0 - day) * 3.0
+	for sp in spots:
+		sp.visible = dark and int(cfg["lights"]) == 1
+
+# ---------- trânsito ----------
+func tyre(par, x, y, z, r, w):
+	var m = MeshInstance3D.new()
+	var cm = CylinderMesh.new()
+	cm.top_radius = r
+	cm.bottom_radius = r
+	cm.height = w
+	cm.radial_segments = 10
+	m.mesh = cm
+	m.material_override = mat(0x151515)
+	m.rotation_degrees = Vector3(0, 0, 90)
+	m.position = Vector3(x, y, z)
+	par.add_child(m)
+
+func mk_vehicle(kind):
+	var g = Node3D.new()
+	add_child(g)
+	var col = CC[randi() % CC.size()]
+	if kind == 0:
+		box(g, Vector3(1.8, 0.7, 4.2), col, Vector3(0, 0.75, 0))
+		box(g, Vector3(1.6, 0.6, 2.2), 0x9fb6c4, Vector3(0, 1.4, -0.2))
+		for p in [[0.85, 1.3], [-0.85, 1.3], [0.85, -1.3], [-0.85, -1.3]]:
+			tyre(g, p[0], 0.35, p[1], 0.35, 0.25)
+		return [g, [[0.0, 2.6]]]
+	elif kind == 1:
+		box(g, Vector3(2.4, 3.0, 2.4), col, Vector3(0, 2.3, 3.6))
+		box(g, Vector3(2.4, 0.5, 12.0), 0x333333, Vector3(0, 1.1, -2.0))
+		box(g, Vector3(2.5, 3.0, 9.5), 0xeeeeee, Vector3(0, 2.8, -3.2))
+		for p in [[1.2, 3.8], [-1.2, 3.8], [1.2, -5.5], [-1.2, -5.5], [1.2, -6.8], [-1.2, -6.8]]:
+			tyre(g, p[0], 0.55, p[1], 0.55, 0.4)
+		return [g, [[3.5, 3.0], [-3.5, 6.0]]]
+	elif kind == 2:
+		box(g, Vector3(2.5, 3.0, 11.0), col, Vector3(0, 2.2, 0))
+		box(g, Vector3(2.52, 1.0, 10.0), 0x9fb6c4, Vector3(0, 2.8, 0))
+		for p in [[1.2, 3.5], [-1.2, 3.5], [1.2, -3.5], [-1.2, -3.5]]:
+			tyre(g, p[0], 0.55, p[1], 0.55, 0.4)
+		return [g, [[0.0, 6.0]]]
+	elif kind == 3:
+		box(g, Vector3(2.4, 2.4, 2.6), 0xf2c200, Vector3(0, 2.3, 1.8))
+		box(g, Vector3(2.4, 0.6, 6.0), 0x333333, Vector3(0, 1.1, 0))
+		box(g, Vector3(2.6, 0.5, 12.5), 0x444444, Vector3(0, 1.5, -9))
+		box(g, Vector3(2.6, 2.6, 12.2), col, Vector3(0, 3.05, -9))
+		for p in [[1.2, 2.4], [-1.2, 2.4], [1.2, -1.5], [-1.2, -1.5]]:
+			tyre(g, p[0], 0.6, p[1], 0.6, 0.4)
+		return [g, [[3.0, 3.2], [-9.0, 6.2]]]
+	box(g, Vector3(3.2, 2.4, 7.0), 0xe8a500, Vector3(0, 2.0, 0))
+	box(g, Vector3(1.0, 1.0, 9.0), 0x555555, Vector3(0, 4.6, 5.0))
+	box(g, Vector3(2.6, 2.6, 12.2), col, Vector3(0, 6.4, 10.0))
+	for p in [[1.5, 2.5], [-1.5, 2.5], [1.5, -2.2], [-1.5, -2.2]]:
+		tyre(g, p[0], 0.9, p[1], 0.9, 0.6)
+	return [g, [[4.0, 5.0], [10.0, 6.0]]]
+
+func add_traffic(kind, a, b, spd, ph, lane):
+	var v = mk_vehicle(kind)
+	traffic.append({"g": v[0], "rad": v[1], "a": a, "b": b, "L": a.distance_to(b), "v": spd, "ph": ph, "lane": lane})
+
+func init_traffic():
+	add_traffic(3, Vector3(-95, 0, -29), Vector3(95, 0, -29), 7.0, 0.0, 0.0)
+	add_traffic(3, Vector3(-95, 0, -37), Vector3(95, 0, -37), 6.0, 140.0, 0.0)
+	add_traffic(4, Vector3(-95, 0, -45), Vector3(95, 0, -45), 5.0, 60.0, 0.0)
+	for r in roads:
+		var a = Vector3(r[0], 0, r[1])
+		var b = Vector3(r[2], 0, r[3])
+		var L = a.distance_to(b)
+		for i in clampi(int(L / 1800.0), 1, 4):
+			add_traffic(randi() % 3, a, b, randf_range(10.0, 20.0), randf() * 2.0 * L, 3.6)
+
+func update_traffic(t):
+	for v in traffic:
+		var L = v["L"]
+		var d = fposmod(v["ph"] + t * v["v"], 2.0 * L)
+		var up = d < L
+		var s = d if up else 2.0 * L - d
+		var base = (v["b"] - v["a"]) / L
+		var dir = base if up else -base
+		var g = v["g"]
+		g.position = v["a"] + base * s + Vector3(-dir.z, 0, dir.x) * v["lane"]
+		g.rotation.y = atan2(dir.x, dir.z)
+		g.visible = absf(g.position.x - pos.x) < 600.0 and absf(g.position.z - pos.z) < 600.0
+
+# ---------- som ----------
+func setup_audio():
+	var gen = AudioStreamGenerator.new()
+	gen.mix_rate = MIX
+	gen.buffer_length = 0.2
+	gen_player = AudioStreamPlayer.new()
+	gen_player.stream = gen
+	add_child(gen_player)
+	gen_player.play()
+	pb = gen_player.get_stream_playback()
+
+func fill_audio():
+	if pb == null:
+		return
+	var n = pb.get_frames_available()
+	if n <= 0:
+		return
+	var thr = 1.0 if (started and Input.is_action_pressed("acc") and fuel > 0.0) else 0.0
+	var f = 32.0 + absf(speed) * 2.6 + thr * 14.0
+	var horn = Input.is_action_pressed("horn")
+	var vol = cfg["vol"] / 100.0
+	var ag = clampf(1.2 - Vector2(pos.x, pos.z - 65.0).length() / 500.0, 0.05, 1.0)
+	var buf = PackedVector2Array()
+	buf.resize(n)
+	for i in n:
+		ph1 = fposmod(ph1 + f / MIX, 1.0)
+		ph3 = fposmod(ph3 + 55.0 / MIX, 1.0)
+		var e = ((ph1 * 2.0 - 1.0) * 0.5 + sin(ph1 * TAU * 2.0) * 0.35) * (0.09 + thr * 0.05)
+		nz = nz * 0.997 + randf_range(-1.0, 1.0) * 0.012
+		var smp = e + nz * 0.6 * ag + sin(ph3 * TAU) * 0.012 * ag
+		if horn:
+			ph2 = fposmod(ph2 + 220.0 / MIX, 1.0)
+			ph4 = fposmod(ph4 + 277.0 / MIX, 1.0)
+			smp += (signf(sin(ph2 * TAU)) + signf(sin(ph4 * TAU))) * 0.06
+		buf[i] = Vector2(smp, smp) * vol
+	pb.push_buffer(buf)
+
+# ---------- mapa, GPS, viagem rápida ----------
+func build_map_ui(root):
+	mini = Control.new()
+	root.add_child(mini)
+	mini.anchor_left = 1.0
+	mini.anchor_right = 1.0
+	mini.offset_left = -194.0
+	mini.offset_right = -14.0
+	mini.offset_top = 14.0
+	mini.offset_bottom = 194.0
+	mini.clip_contents = true
+	mini.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mini.draw.connect(draw_mini)
+	arrow_ctrl = Control.new()
+	root.add_child(arrow_ctrl)
+	arrow_ctrl.anchor_left = 0.5
+	arrow_ctrl.anchor_right = 0.5
+	arrow_ctrl.offset_left = -35.0
+	arrow_ctrl.offset_right = 35.0
+	arrow_ctrl.offset_top = 10.0
+	arrow_ctrl.offset_bottom = 80.0
+	arrow_ctrl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	arrow_ctrl.draw.connect(draw_arrow)
+	map_root = ColorRect.new()
+	map_root.color = Color(0.03, 0.07, 0.1, 0.96)
+	root.add_child(map_root)
+	map_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	map_root.visible = false
+	var vb = VBoxContainer.new()
+	vb.alignment = BoxContainer.ALIGNMENT_CENTER
+	map_root.add_child(vb)
+	vb.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	bigmap = Control.new()
+	bigmap.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	bigmap.draw.connect(draw_big)
+	bigmap.gui_input.connect(map_input)
+	vb.add_child(bigmap)
+	map_info = Label.new()
+	map_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vb.add_child(map_info)
+	var hb = HBoxContainer.new()
+	hb.alignment = BoxContainer.ALIGNMENT_CENTER
+	vb.add_child(hb)
+	bt("Definir GPS", set_gps, hb)
+	bt("Viagem rápida", do_travel, hb)
+	bt("Remover GPS", clear_gps, hb)
+	bt("Fechar", toggle_map, hb)
+
+func toggle_map():
+	map_open = not map_open
+	map_root.visible = map_open
+	if map_open:
+		var vs = get_viewport().get_visible_rect().size
+		var w = minf(vs.x - 40.0, (vs.y - 190.0) * 1.15)
+		bigmap.custom_minimum_size = Vector2(w, w * 0.871)
+		sel_city = null
+		map_info.text = "Toque em uma cidade"
+
+func set_gps():
+	if sel_city != null:
+		gps = sel_city
+		toggle_map()
+
+func clear_gps():
+	gps = null
+	toggle_map()
+
+func travel_cost(c):
+	return 2000.0 + Vector2(c["x"] - pos.x, c["z"] - pos.z).length() * 3.0
+
+func do_travel():
+	if sel_city == null:
+		return
+	if contract != null:
+		map_info.text = "Viagem rápida indisponível durante um frete."
+		return
+	var cost = travel_cost(sel_city)
+	if money < cost:
+		map_info.text = "Dinheiro insuficiente: R$ %s" % fmt(cost)
+		return
+	money -= cost
+	pos = Vector3(sel_city["x"], 0, sel_city["z"] + 40.0)
+	h = PI
+	th = PI
+	speed = 0.0
+	ch = h
+	gps = null
+	refresh_k()
+	save_game()
+	toggle_map()
+
+func bp(x, z, sz):
+	return Vector2((MZ1 - z) / (MZ1 - MZ0) * sz.x, (x - MX0) / (MX1 - MX0) * sz.y)
+
+func map_input(e):
+	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+		var sz = bigmap.custom_minimum_size
+		var best = 28.0
+		sel_city = null
+		for c in cities:
+			var d = bp(c["x"], c["z"], sz).distance_to(e.position)
+			if d < best:
+				best = d
+				sel_city = c
+		if sel_city == null:
+			map_info.text = "Toque em uma cidade"
+		else:
+			map_info.text = "%s (%s) · %.1f km · viagem rápida R$ %s" % [sel_city["n"], sel_city["c"], Vector2(sel_city["x"] - pos.x, sel_city["z"] - pos.z).length() / 1000.0, fmt(travel_cost(sel_city))]
+
+func draw_big():
+	var sz = bigmap.custom_minimum_size
+	bigmap.draw_texture_rect(mapbg, Rect2(Vector2.ZERO, sz), false)
+	var fnt = ThemeDB.fallback_font
+	for r in roads:
+		bigmap.draw_line(bp(r[0], r[1], sz), bp(r[2], r[3], sz), Color(1, 1, 1, 0.6), 1.5)
+	for cl in [["BRASIL", 8000.0, 32000.0], ["ARGENTINA", 54000.0, 60000.0], ["URUGUAI", 58000.0, 47500.0], ["PARAGUAI", 38000.0, 53000.0], ["BOLÍVIA", 20000.0, 68000.0], ["PERU", 6000.0, 86000.0], ["COLÔMBIA", -24000.0, 83000.0]]:
+		bigmap.draw_string(fnt, bp(cl[1], cl[2], sz) - Vector2(30, 0), cl[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(0, 0, 0, 0.55))
+	for c in cities:
+		var p = bp(c["x"], c["z"], sz)
+		var col = Color(1, 0.3, 0.2) if c == sel_city else (Color(1, 0.85, 0) if c == gps else Color(1, 1, 1))
+		bigmap.draw_circle(p, 5.0 if c == sel_city else 3.5, col)
+		bigmap.draw_string(fnt, p + Vector2(7, 4), c["n"], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0, 0, 0))
+	var q = bp(pos.x, pos.z, sz)
+	bigmap.draw_set_transform(q, atan2(sin(h), -cos(h)), Vector2.ONE)
+	bigmap.draw_colored_polygon(PackedVector2Array([Vector2(10, 0), Vector2(-7, 6), Vector2(-7, -6)]), Color(0.1, 0.35, 0.8))
+	bigmap.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	bigmap.draw_rect(Rect2(Vector2.ZERO, sz), Color(0.95, 0.7, 0), false, 3.0)
+
+func draw_mini():
+	var w = 180.0
+	var sc = w / 3000.0
+	var mid = Vector2(w / 2.0, w / 2.0)
+	mini.draw_rect(Rect2(0, 0, w, w), Color(0.22, 0.34, 0.22))
+	var sx = w / 2.0 + (pos.z + 70.0) * sc
+	if sx < w:
+		mini.draw_rect(Rect2(sx, 0, w - sx, w), Color(0.17, 0.36, 0.53))
+	for r in roads:
+		mini.draw_line(Vector2(w / 2.0 + (pos.z - r[1]) * sc, w / 2.0 + (r[0] - pos.x) * sc), Vector2(w / 2.0 + (pos.z - r[3]) * sc, w / 2.0 + (r[2] - pos.x) * sc), Color(0.8, 0.8, 0.8), 2.0)
+	var t1 = Vector2(w / 2.0 + (pos.z - 200.0) * sc, w / 2.0 + (-235.0 - pos.x) * sc)
+	var t2 = Vector2(w / 2.0 + (pos.z + 70.0) * sc, w / 2.0 + (235.0 - pos.x) * sc)
+	mini.draw_rect(Rect2(t1, t2 - t1), Color(0.54, 0.55, 0.56))
+	for c in cities:
+		mini.draw_circle(Vector2(w / 2.0 + (pos.z - c["z"]) * sc, w / 2.0 + (c["x"] - pos.x) * sc), c["R"] * sc, Color(0.6, 0.62, 0.64))
+	for q in shops:
+		if absf(q["x"] - pos.x) < 1500.0 and absf(q["z"] - pos.z) < 1500.0:
+			var colr = {"loja": Color(0.2, 0.65, 1), "garagem": Color(0.2, 0.65, 1), "posto": Color(0.2, 0.85, 0.4), "carga": Color(1, 0.55, 0.1)}[q["t"]]
+			mini.draw_circle(Vector2(w / 2.0 + (pos.z - q["z"]) * sc, w / 2.0 + (q["x"] - pos.x) * sc), 3.0, colr)
+	if gps != null:
+		var p = Vector2(w / 2.0 + (pos.z - gps["z"]) * sc, w / 2.0 + (gps["x"] - pos.x) * sc)
+		var d = p - mid
+		var k = minf(1.0, (w / 2.0 - 8.0) / maxf(maxf(absf(d.x), absf(d.y)), 1.0))
+		mini.draw_circle(mid + d * k, 6.0, Color(1, 0.2, 0.2))
+	mini.draw_set_transform(mid, atan2(sin(h), -cos(h)), Vector2.ONE)
+	mini.draw_colored_polygon(PackedVector2Array([Vector2(9, 0), Vector2(-6, 5), Vector2(-6, -5)]), Color(0.1, 0.35, 0.8))
+	mini.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	mini.draw_rect(Rect2(0, 0, w, w), Color(0.95, 0.7, 0), false, 3.0)
+
+func draw_arrow():
+	if arrow_target == null:
+		return
+	var tx = arrow_target["x"] if arrow_target is Dictionary else arrow_target.x
+	var tz = arrow_target["z"] if arrow_target is Dictionary else arrow_target.z
+	var rel = atan2(tx - pos.x, tz - pos.z) - h
+	arrow_ctrl.draw_set_transform(Vector2(35, 40), -rel, Vector2.ONE)
+	arrow_ctrl.draw_colored_polygon(PackedVector2Array([Vector2(0, -28), Vector2(17, 20), Vector2(0, 10), Vector2(-17, 20)]), Color(1, 0.8, 0.1))
+	arrow_ctrl.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+# ---------- cargas e postos ----------
+func gen_offers(org):
+	offers = []
+	var pool = cities.duplicate()
+	pool.shuffle()
+	for d in pool:
+		if d["n"] == org["n"]:
+			continue
+		if offers.size() >= 5:
+			break
+		var dist = Vector2(d["x"] - org["x"], d["z"] - org["z"]).length()
+		var pay = (5000.0 + dist * 8.0) * (1.5 if d["c"] != org["c"] else 1.0)
+		offers.append({"dest": d, "cargo": CARGO[randi() % CARGO.size()], "pay": pay, "dist": dist})
+
+func open_obj(o):
+	started = false
+	if o["t"] == "carga":
+		var org = {"n": "Suape", "c": "Brasil", "x": 0.0, "z": 140.0}
+		for c in cities:
+			if c["n"] == o["city"]:
+				org = c
+		gen_offers(org)
+		lobby("cargo")
+	elif o["t"] == "garagem":
+		lobby("garage")
+	else:
+		lobby("shop")
+
+func find_near():
+	for q in shops:
+		if absf(q["x"] - pos.x) < 9.0 and absf(q["z"] - pos.z) < 9.0 and Vector2(q["x"] - pos.x, q["z"] - pos.z).length() < 9.0 and absf(speed) < 2.0:
+			return q
+	return null
+
+func update_hud():
+	var hh = int(tod)
+	var mm = int((tod - hh) * 60.0)
+	var u = 2.237 if int(cfg["mph"]) == 1 else 3.6
+	var s = "R$ %s    %d %s    Comb. %d%%    %02d:%02d\n" % [fmt(money), int(absf(speed) * u), "mph" if int(cfg["mph"]) == 1 else "km/h", int(fuel * 100.0), hh, mm]
+	if fuel <= 0.0:
+		s += "SEM COMBUSTÍVEL! Procure um posto.\n"
+	elif fuel < 0.15:
+		s += "Combustível baixo!\n"
+	s += mission_msg
+	if gps != null:
+		s += "\nGPS: %s – %.1f km" % [gps["n"], Vector2(gps["x"] - pos.x, gps["z"] - pos.z).length() / 1000.0]
+	if near_obj != null:
+		if near_obj["t"] == "posto":
+			s += "\nAbastecendo… (pare no círculo verde)"
+		else:
+			s += "\n" + ("Toque em ENTRAR" if touch else "Tecle E") + " · " + near_obj["n"]
+	hud.text = s
+
+func contract_logic(dt):
+	var d = contract["dest"]
+	arrow_target = d
+	mission_msg = "Frete: %s para %s (%s) · R$ %s\nChegue à Central de Cargas de %s e pare no círculo laranja." % [contract["cargo"], d["n"], d["c"], fmt(contract["pay"]), d["n"]]
+	if near_obj != null and near_obj["t"] == "carga" and near_obj["city"] == d["n"] and absf(speed) < 1.5:
+		money += contract["pay"]
+		contract = null
+		gps = null
+		load_mesh.visible = false
+		ring.visible = true
+		save_game()
+		new_job()
+
 # ---------- salvar ----------
 func save_game():
 	var cf = ConfigFile.new()
 	cf.set_value("g", "money", money)
 	cf.set_value("g", "own", own)
 	cf.set_value("g", "cur", cur)
+	cf.set_value("g", "cfg", cfg)
 	cf.save("user://save.cfg")
 
 func load_game():
@@ -719,6 +1543,9 @@ func load_game():
 		money = cf.get_value("g", "money", money)
 		own = cf.get_value("g", "own", own)
 		cur = cf.get_value("g", "cur", cur)
+		var lc = cf.get_value("g", "cfg", cfg)
+		for k in lc:
+			cfg[k] = lc[k]
 		show_id = cur
 
 # ---------- interface ----------
@@ -736,6 +1563,8 @@ func build_touch():
 		["▼", "brk", vs.x - b * 1.5 - g * 2.0, yb, b, b],
 		["FREIO", "hand", vs.x - b * 2.5 - g * 3.0, yb, b, b],
 		["CÂM", "cam", vs.x - b * 0.5 - g, yb - b * 1.1, b, b * 0.7],
+		["BUZ", "horn", vs.x - b * 1.5 - g * 2.0, yb - b * 1.1, b, b * 0.7],
+		["MAPA", "map", vs.x - b * 2.5 - g * 3.0, yb - b * 1.1, b, b * 0.7],
 		["ENTRAR", "enter", b * 1.0 + g, yb - b * 1.1, b * 1.6, b * 0.7]]
 	te_btn = null
 	for d in defs:
@@ -799,6 +1628,7 @@ func build_ui():
 	if touch:
 		build_touch()
 		get_viewport().size_changed.connect(build_touch)
+	build_map_ui(root)
 
 func lab(t, par = null):
 	var l = Label.new()
@@ -829,8 +1659,6 @@ func lobby(tab):
 		lab("Simulador de Porto de Contêineres")
 		lab("Caminhoneiro no Brasil · Porto de Suape (PE)")
 		lab(info)
-		if data.size() == 0:
-			lab("Aviso: os modelos 3D não carregaram (trucks.json)")
 		bt("Continuar" if lobby_in else "Jogar", start_game)
 		bt("Garagem", func(): lobby("garage"))
 		bt("Loja de caminhões", func(): lobby("shop"))
@@ -868,9 +1696,37 @@ func lobby(tab):
 			else:
 				lab(u[1] + " no máximo")
 		bt("Voltar", back)
+	elif tab == "cargo":
+		lab("Central de Cargas")
+		lab(info)
+		if contract != null:
+			lab("Frete ativo: %s para %s (R$ %s)" % [contract["cargo"], contract["dest"]["n"], fmt(contract["pay"])])
+			bt("Cancelar frete (−R$ 5.000)", cancel_contract)
+		else:
+			lab("Escolha um frete. Fretes para outros países pagam 50% a mais.")
+			for o in offers:
+				bt("%s → %s (%s) %.1f km · R$ %s" % [o["cargo"], o["dest"]["n"], o["dest"]["c"], o["dist"] / 1000.0, fmt(o["pay"])], func(): take(o))
+		bt("Voltar", back)
 	else:
 		lab("Configurações")
-		bt("Sombras: " + ("ligadas" if sun.shadow_enabled else "desligadas"), toggle_shadow)
+		lab("Qualidade gráfica")
+		var hq = HBoxContainer.new()
+		lp_box.add_child(hq)
+		for q in 3:
+			bt(["Baixa", "Média", "Alta"][q] + (" ✓" if cfg["q"] == q else ""), func(): set_cfg("q", q), hq)
+		lab("Volume: %d" % int(cfg["vol"]))
+		var hv = HBoxContainer.new()
+		lp_box.add_child(hv)
+		bt("−", func(): bump("vol", -10.0, 0.0, 100.0), hv)
+		bt("+", func(): bump("vol", 10.0, 0.0, 100.0), hv)
+		lab("Sensibilidade da câmera: %.1f" % cfg["sens"])
+		var hs = HBoxContainer.new()
+		lp_box.add_child(hs)
+		bt("−", func(): bump("sens", -0.1, 0.3, 3.0), hs)
+		bt("+", func(): bump("sens", 0.1, 0.3, 3.0), hs)
+		bt("Velocímetro: " + ("mph" if cfg["mph"] == 1 else "km/h"), func(): set_cfg("mph", 1 - cfg["mph"]))
+		bt("Minimapa: " + ("ligado" if cfg["mini"] == 1 else "desligado"), func(): set_cfg("mini", 1 - cfg["mini"]))
+		bt("Faróis automáticos à noite: " + ("sim" if cfg["lights"] == 1 else "não"), func(): set_cfg("lights", 1 - cfg["lights"]))
 		bt("Sair do jogo", func(): get_tree().quit())
 		bt("Voltar", back)
 
@@ -878,9 +1734,43 @@ func back():
 	set_truck(cur)
 	lobby("home")
 
-func toggle_shadow():
-	sun.shadow_enabled = not sun.shadow_enabled
+func set_cfg(k, v):
+	cfg[k] = v
+	apply_cfg()
+	save_game()
 	lobby("cfg")
+
+func bump(k, d, lo, hi):
+	cfg[k] = snappedf(clampf(cfg[k] + d, lo, hi), 0.1)
+	apply_cfg()
+	save_game()
+	lobby("cfg")
+
+func apply_cfg():
+	var q = int(cfg["q"])
+	sun.shadow_enabled = q > 0
+	sun.directional_shadow_max_distance = 120.0 if q == 1 else 220.0
+	cam.far = [500.0, 900.0, 1500.0][q]
+	get_viewport().msaa_3d = Viewport.MSAA_4X if q == 2 else Viewport.MSAA_DISABLED
+	mini.visible = int(cfg["mini"]) == 1
+
+func take(o):
+	contract = o
+	gps = o["dest"]
+	load_mesh.material_override = mat(CC[randi() % CC.size()])
+	load_mesh.visible = true
+	load_mesh.position = Vector3(0, 3.05, -6.3)
+	ring.visible = false
+	start_game()
+
+func cancel_contract():
+	contract = null
+	gps = null
+	money = maxf(0.0, money - 5000.0)
+	load_mesh.visible = false
+	ring.visible = true
+	new_job()
+	lobby("cargo")
 
 func start_game():
 	set_truck(cur)
