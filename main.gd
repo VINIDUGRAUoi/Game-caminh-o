@@ -1,9 +1,9 @@
 extends Node3D
 
 const CC = [0x1f4e9c, 0xb3261e, 0xe07b1a, 0x6b7480, 0x2f7d4f, 0xd9d9d9, 0x8a5a2b, 0x1c7c8c]
-const CAT = [["fh540", "Volvo FH 540", 0], ["volvo750", "Volvo FH 750", 1250000], ["vw24280", "VW Constellation 24.280", 520000], ["cam3", "Caminhão Especial", 780000]]
+const CAT = [["volvo750", "Volvo FH 750", 0], ["vw24280", "VW Constellation 24.280", 520000], ["cam3", "Caminhão Especial", 780000]]
 const PAL = [-1, 0xc0392b, 0x1f4e9c, 0x2f7d4f, 0xe07b1a, 0x222222, 0xd9d9d9, 0xf2c200]
-const CABS = {"fh540": Vector3(0.6, 1.85, 2.1), "volvo750": Vector3(0.6, 1.8, 2.5), "vw24280": Vector3(0.55, 1.2, 2.85), "cam3": Vector3(0.6, 1.6, 2.5)}
+const CABS = {"fh540": Vector3(0.6, 1.85, 2.1), "volvo750": Vector3(0.62, 1.78, 2.4), "vw24280": Vector3(0.55, 1.45, 2.75), "cam3": Vector3(0.62, 1.7, 2.4)}
 const HUBS = {"volvo750": [[2.75, true], [-0.4, false]], "vw24280": [[3.3, true], [-2.1, false], [-3.4, false]], "cam3": [[3.1, true], [0.0, false]]}
 const CITYDEF = [["Recife", "Brasil", 40, 5, 6], ["João Pessoa", "Brasil", 115, 0, 5], ["Natal", "Brasil", 290, -20, 5], ["Fortaleza", "Brasil", 515, -385, 6], ["Maceió", "Brasil", -140, -85, 5], ["Salvador", "Brasil", -510, -385, 7], ["Brasília", "Brasil", -820, -1420, 6], ["Rio de Janeiro", "Brasil", -1600, -910, 8], ["São Paulo", "Brasil", -1690, -1280, 9], ["Buenos Aires", "Argentina", -2890, -2570, 9], ["Montevidéu", "Uruguai", -2930, -2330, 5], ["Assunção", "Paraguai", -1860, -2500, 5], ["La Paz", "Bolívia", -890, -3650, 5], ["Lima", "Peru", -400, -4610, 8], ["Bogotá", "Colômbia", 1440, -4300, 8]]
 const DEAL = ["Recife", "Fortaleza", "Salvador", "Brasília", "Rio de Janeiro", "São Paulo"]
@@ -23,9 +23,9 @@ var K = []
 var cranes = []
 var data = []
 var body_mats = []
-var own = {"fh540": {"paint": -1, "mo": 0, "fr": 0, "pn": 0}}
-var cur = "fh540"
-var show_id = "fh540"
+var own = {"volvo750": {"paint": -1, "mo": 0, "fr": 0, "pn": 0}}
+var cur = "volvo750"
+var show_id = "volvo750"
 var money = 600000.0
 var pos = Vector3(4, 0, 182)
 var h = PI
@@ -82,6 +82,10 @@ var sh_r
 var arm_l
 var arm_r
 var ly = 0.0
+var proc_on = true
+var hz_model = 1.5
+var body_meshes = []
+var shell
 var cfg = {"q": 1, "vol": 70, "sens": 1.0, "mph": 0, "mini": 1, "lights": 1}
 var tod = 9.0
 var fuel = 1.0
@@ -138,11 +142,6 @@ func _ready():
 			var e = InputEventKey.new()
 			e.physical_keycode = k
 			InputMap.action_add_event(a, e)
-	var f = FileAccess.open("res://trucks.json", FileAccess.READ)
-	if f:
-		data = JSON.parse_string(f.get_as_text())
-	if data == null:
-		data = []
 	load_game()
 	make_textures()
 	env_ref = Environment.new()
@@ -154,6 +153,7 @@ func _ready():
 	env_ref.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env_ref.fog_enabled = true
 	env_ref.fog_density = 0.0012
+	env_ref.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	var we = WorldEnvironment.new()
 	we.environment = env_ref
 	add_child(we)
@@ -204,25 +204,34 @@ func box(par, size, c, p, rot = Vector3.ZERO):
 	return mi
 
 func wheel(par, x, y, z, r, w, front = false):
-	var st = Node3D.new()
-	st.position = Vector3(x, y, z)
-	par.add_child(st)
-	var sp = Node3D.new()
-	st.add_child(sp)
+	var n = Node3D.new()
+	n.position = Vector3(x, y, z)
+	par.add_child(n)
 	var m = MeshInstance3D.new()
 	var cm = CylinderMesh.new()
 	cm.top_radius = r
 	cm.bottom_radius = r
 	cm.height = w
-	cm.radial_segments = 14
+	cm.radial_segments = 16
 	cm.rings = 1
 	m.mesh = cm
 	m.material_override = mat(0x151515)
 	m.rotation_degrees = Vector3(0, 0, 90)
-	sp.add_child(m)
-	for i in 2:
-		box(sp, Vector3(w + 0.04, r * 1.3, r * 0.14), 0xb8bcc0, Vector3.ZERO, Vector3(i * PI / 2.0, 0, 0))
-	wheels_proc.append({"sp": sp, "st": st if front else null, "r": r})
+	n.add_child(m)
+	var hb = MeshInstance3D.new()
+	var hm = CylinderMesh.new()
+	hm.top_radius = r * 0.55
+	hm.bottom_radius = r * 0.55
+	hm.height = w + 0.02
+	hb.mesh = hm
+	hb.material_override = mat(0x9a9ea3)
+	hb.rotation_degrees = Vector3(0, 0, 90)
+	n.add_child(hb)
+	for i in 6:
+		var a = i * TAU / 6.0
+		for sx in [-1, 1]:
+			box(n, Vector3(0.05, 0.09, 0.09), 0xdfe3e6, Vector3(sx * (w * 0.5 + 0.015), cos(a) * r * 0.32, sin(a) * r * 0.32))
+	wheels_proc.append({"n": n, "r": r, "front": front, "ang": 0.0})
 
 func glow(c, a):
 	var m = StandardMaterial3D.new()
@@ -295,7 +304,7 @@ func build_world():
 	var lst = []
 	for bx in [-128, -62, 62, 128]:
 		for bz in [-15, 20, 55, 90, 125]:
-			K.append([bx - 27, bx + 27, bz - 10, bz + 10])
+			K.append([bx - 26.2, bx + 26.2, bz - 9.0, bz + 9.0])
 			box(self, Vector3(56, 0.1, 22), 0x8d9094, Vector3(bx, 0.03, bz))
 			for a in 4:
 				for r in 6:
@@ -392,80 +401,37 @@ func build_truck():
 	build_interior()
 	build_lights()
 
-func build_model(d):
-	var root = Node3D.new()
-	var q = d["q"]
-	for p in d["parts"]:
-		var pr = Marshalls.base64_to_raw(p["p"])
-		var ir = Marshalls.base64_to_raw(p["i"])
-		var n = pr.size() / 6
-		var vs = PackedVector3Array()
-		vs.resize(n)
-		for i in n:
-			vs[i] = Vector3(q[0] + pr.decode_u16(i * 6) / 65535.0 * q[3], q[1] + pr.decode_u16(i * 6 + 2) / 65535.0 * q[4], q[2] + pr.decode_u16(i * 6 + 4) / 65535.0 * q[5])
-		var w = int(p["w"])
-		var st = SurfaceTool.new()
-		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		var tris = ir.size() / w / 3
-		for k in tris:
-			var ix = []
-			for j in 3:
-				ix.append(ir.decode_u16((k * 3 + j) * 2) if w == 2 else ir.decode_u32((k * 3 + j) * 4))
-			st.add_vertex(vs[ix[0]])
-			st.add_vertex(vs[ix[2]])
-			st.add_vertex(vs[ix[1]])
-		st.generate_normals()
-		var m = StandardMaterial3D.new()
-		var col = Color.hex((int(p["c"]) << 8) | 0xff)
-		m.albedo_color = col
-		m.roughness = 0.6
-		m.cull_mode = BaseMaterial3D.CULL_DISABLED
-		if int(p["t"]) == 1:
-			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			m.albedo_color = Color(col, float(p["o"]))
-		if int(p["b"]) == 1:
-			body_mats.append([m, col])
-		var mi = MeshInstance3D.new()
-		mi.mesh = st.commit()
-		mi.material_override = m
-		if int(p["t"]) == 1:
-			glass.append(mi)
-		root.add_child(mi)
-	return root
-
 func set_truck(id):
 	show_id = id
 	if model:
 		model.queue_free()
 		model = null
-	body_mats = []
+	body_meshes = []
 	wheels_mod = []
-	glass = glass_proc.duplicate()
-	var d = null
-	for t in data:
-		if t["id"] == id:
-			d = t
-	proc.visible = (d == null)
-	if d:
-		model = build_model(d)
-		truck.add_child(model)
-		add_hubs(model, id)
-	hz = HZS.get(id, 1.5)
-	cabn.position = CABS.get(id, CABS["fh540"])
+	hz_model = 1.5
+	var path = "res://t_%s.glb" % id
+	if ResourceLoader.exists(path):
+		var ps = load(path)
+		if ps:
+			model = ps.instantiate()
+			truck.add_child(model)
+			collect_model(model)
+	proc_on = (model == null)
+	hz = 1.5 if proc_on else hz_model
+	cabn.position = CABS.get(id, CABS["volvo750"])
 	apply_paint()
 	apply_upg()
 
-func add_hubs(par, id):
-	for hb in HUBS.get(id, []):
-		for sx in [-1, 1]:
-			var st = Node3D.new()
-			st.position = Vector3(sx * 1.22, 0.52, hb[0])
-			par.add_child(st)
-			var sp = Node3D.new()
-			st.add_child(sp)
-			for i in 2:
-				box(sp, Vector3(0.08, 0.7, 0.09), 0xc9ced2, Vector3.ZERO, Vector3(i * PI / 2.0, 0, 0))
-			wheels_mod.append({"sp": sp, "st": st if hb[1] else null, "r": 0.5})
+func collect_model(n):
+	for c in n.get_children():
+		var nm = String(c.name)
+		if c is MeshInstance3D and nm.begins_with("BODY"):
+			body_meshes.append([c, c.mesh.surface_get_material(0)])
+		elif c is Node3D and nm.begins_with("W") and nm.contains("_r"):
+			wheels_mod.append({"n": c, "r": float(nm.split("_r")[1]) / 100.0, "front": nm.substr(1, 1) == "F", "ang": 0.0})
+		elif nm == "HITCH":
+			hz_model = -c.position.z
+		collect_model(c)
 
 func mk_hand(par, p):
 	var m = MeshInstance3D.new()
@@ -531,6 +497,22 @@ func build_interior():
 	cabn.add_child(sh_r)
 	arm_l = mk_arm()
 	arm_r = mk_arm()
+	build_shell()
+
+func build_shell():
+	shell = Node3D.new()
+	cabn.add_child(shell)
+	shell.visible = false
+	box(shell, Vector3(2.4, 0.08, 2.4), 0x8d9096, Vector3(-0.6, 1.52, 0.3))
+	box(shell, Vector3(2.4, 0.12, 0.1), 0x2a2c30, Vector3(-0.6, 1.44, 1.5))
+	for x in [0.55, -1.75]:
+		box(shell, Vector3(0.12, 0.95, 0.15), 0x2a2c30, Vector3(x, 0.98, 1.42), Vector3(-0.3, 0, 0))
+		box(shell, Vector3(0.1, 0.5, 1.7), 0x44484d, Vector3(x, 0.38, 0.55))
+		box(shell, Vector3(0.1, 0.1, 1.7), 0x2a2c30, Vector3(x, 1.46, 0.6))
+		box(shell, Vector3(0.1, 0.95, 0.12), 0x2a2c30, Vector3(x, 1.0, -0.5))
+	box(shell, Vector3(2.4, 1.7, 0.1), 0x3a3d40, Vector3(-0.6, 0.75, -0.7))
+	for x in [1.05, -2.25]:
+		box(shell, Vector3(0.12, 0.42, 0.26), 0x1a1a1a, Vector3(x, 0.85, 1.45))
 
 func update_interior():
 	steer_wheel.rotation.y = steer * 3.2
@@ -547,8 +529,15 @@ func apply_paint():
 	var c = o["paint"] if o else -1
 	var col = Color.hex(0xf2f2f2ff) if c < 0 else Color.hex((c << 8) | 0xff)
 	cab_mat.albedo_color = col
-	for m in body_mats:
-		m[0].albedo_color = m[1] if c < 0 else col
+	for bm in body_meshes:
+		if bm[1] == null:
+			continue
+		if c < 0:
+			bm[0].material_override = null
+		else:
+			var m2 = bm[1].duplicate()
+			m2.albedo_color = col
+			bm[0].material_override = m2
 
 func apply_upg():
 	var o = own.get(cur, {"mo": 0, "fr": 0, "pn": 0})
@@ -609,17 +598,17 @@ func drive(dt):
 	th = h - clampf(h - th, -1.3, 1.3)
 	th += speed * sin(h - th) / 10.0 * dt
 	var hit = false
-	var np = push(pos, 1.6)
+	var np = push(pos, 1.25)
 	if np != pos:
 		pos = np
 		hit = true
 	var tc = pos - fwd(h) * hz - fwd(th) * 6.0
-	var n2 = push(tc, 1.8)
+	var n2 = push(tc, 1.3)
 	if n2 != tc:
 		pos += n2 - tc
 		hit = true
 	var rr = pos - fwd(h) * hz - fwd(th) * 11.0
-	var n3 = push(rr, 1.6)
+	var n3 = push(rr, 1.2)
 	if n3 != rr:
 		pos += n3 - rr
 		hit = true
@@ -633,11 +622,11 @@ func drive(dt):
 			for q in [pos, tc]:
 				var dv = Vector3(q.x - cc.x, 0, q.z - cc.z)
 				var dl = dv.length()
-				if dl < c[1] + 2.2 and dl > 0.001:
-					pos += dv / dl * (c[1] + 2.2 - dl) * 0.6
+				if dl < c[1] + 1.4 and dl > 0.001:
+					pos += dv / dl * (c[1] + 1.4 - dl) * 0.6
 					hit = true
 	if hit:
-		speed *= -0.4
+		speed *= 0.6
 		if hit_cd <= 0.0:
 			money = maxf(0.0, money - 1500.0)
 			hit_cd = 1.5
@@ -713,9 +702,10 @@ func _process(dt):
 		th = PI
 		speed = 0.0
 	var cv = cab_view and started
-	for g in glass:
-		if is_instance_valid(g):
-			g.visible = not cv
+	proc.visible = proc_on and not cv
+	if model:
+		model.visible = not cv
+	shell.visible = cv
 	for n in driver_nodes:
 		n.visible = not cv
 	if started:
@@ -734,9 +724,8 @@ func _process(dt):
 				open_obj(near_obj)
 		sync_truck()
 		for w in wheels_proc + wheels_mod:
-			w["sp"].rotation.x = fposmod(w["sp"].rotation.x + speed * dt / w["r"], TAU)
-			if w["st"]:
-				w["st"].rotation.y = steer
+			w["ang"] = fposmod(w["ang"] + speed * dt / w["r"], TAU)
+			w["n"].rotation = Vector3(w["ang"], steer if w["front"] else 0.0, 0.0)
 		update_interior()
 		refresh_trees()
 		near_shop = near_obj != null and near_obj["t"] != "posto"
@@ -1546,6 +1535,14 @@ func load_game():
 		var lc = cf.get_value("g", "cfg", cfg)
 		for k in lc:
 			cfg[k] = lc[k]
+		if not own.has("volvo750"):
+			own["volvo750"] = {"paint": -1, "mo": 0, "fr": 0, "pn": 0}
+		var okc = false
+		for c in CAT:
+			if c[0] == cur:
+				okc = true
+		if not okc:
+			cur = "volvo750"
 		show_id = cur
 
 # ---------- interface ----------
