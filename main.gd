@@ -82,6 +82,8 @@ var sh_r
 var arm_l
 var arm_r
 var ly = 0.0
+var load_lbl
+var ready_done = false
 var clock_t = 0.0
 var tire_cache = {}
 var tire_mat
@@ -140,7 +142,19 @@ var tbs = []
 var fingers = {}
 var tb_on = {}
 
+func stage(t):
+	load_lbl.text = "Carregando: " + t + "…"
+	await get_tree().process_frame
+
 func _ready():
+	RenderingServer.set_default_clear_color(Color(0.04, 0.07, 0.1))
+	var ll = CanvasLayer.new()
+	add_child(ll)
+	load_lbl = Label.new()
+	load_lbl.position = Vector2(40, 40)
+	load_lbl.add_theme_font_size_override("font_size", 32)
+	ll.add_child(load_lbl)
+	await stage("iniciando")
 	randomize()
 	touch = DisplayServer.is_touchscreen_available()
 	cfg["q"] = 0 if touch else 2
@@ -152,7 +166,9 @@ func _ready():
 			e.physical_keycode = k
 			InputMap.action_add_event(a, e)
 	load_game()
+	await stage("texturas")
 	make_textures()
+	await stage("ambiente")
 	env_ref = Environment.new()
 	env_ref.background_mode = Environment.BG_SKY
 	var sky = Sky.new()
@@ -175,24 +191,33 @@ func _ready():
 	cam.near = 0.05
 	cam.current = true
 	add_child(cam)
+	await stage("porto")
 	build_world()
+	await stage("cidades e estradas")
 	build_cities()
+	await stage("vegetação e céu")
 	build_trees()
 	build_clouds()
 	build_posts()
+	await stage("caminhão")
 	build_truck()
 	ring = make_ring(0xf2b600)
 	add_shop(-45, 150, "Garagem Suape", "garagem", "Suape")
 	add_shop(45, 150, "Posto Suape", "posto", "Suape")
 	add_shop(0, 140, "Central de Cargas – Suape", "carga", "Suape")
+	await stage("trânsito")
 	init_traffic()
+	await stage("interface")
 	build_ui()
 	setup_audio()
+	await stage("finalizando")
 	set_truck(cur)
 	new_job()
 	apply_cfg()
 	refresh_k()
 	lobby("home")
+	ll.queue_free()
+	ready_done = true
 
 # ---------- utilidades ----------
 func mat(c):
@@ -750,6 +775,8 @@ func mission(dt):
 	mission_msg = msg + "\nDistância: %d m" % int(Vector2(pos.x - tgt.x, pos.z - tgt.z).length())
 
 func _process(dt):
+	if not ready_done:
+		return
 	var t = Time.get_ticks_msec() / 1000.0
 	for i in cranes.size():
 		cranes[i].position.z = -73.0 + 27.0 * sin(t * 0.25 + i)
