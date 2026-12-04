@@ -82,6 +82,15 @@ var sh_r
 var arm_l
 var arm_r
 var ly = 0.0
+var clock_t = 0.0
+var tire_cache = {}
+var tire_mat
+var rim_mat
+var cloud_mat
+var cloud_mi
+var posts_mm
+var posts_cell = Vector2(1e9, 1e9)
+var water_mat
 var proc_on = true
 var hz_model = 1.5
 var body_meshes = []
@@ -153,7 +162,8 @@ func _ready():
 	env_ref.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env_ref.fog_enabled = true
 	env_ref.fog_density = 0.0012
-	env_ref.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env_ref.tonemap_mode = Environment.TONE_MAPPER_ACES
+	env_ref.tonemap_exposure = 1.1
 	var we = WorldEnvironment.new()
 	we.environment = env_ref
 	add_child(we)
@@ -168,6 +178,8 @@ func _ready():
 	build_world()
 	build_cities()
 	build_trees()
+	build_clouds()
+	build_posts()
 	build_truck()
 	ring = make_ring(0xf2b600)
 	add_shop(-45, 150, "Garagem Suape", "garagem", "Suape")
@@ -204,34 +216,85 @@ func box(par, size, c, p, rot = Vector3.ZERO):
 	return mi
 
 func wheel(par, x, y, z, r, w, front = false):
+	wheels_proc.append(make_wheel(par, x, y, z, r, w, front))
+
+func tire_mesh(r, w):
+	var key = "%d_%d" % [int(r * 100), int(w * 100)]
+	if tire_cache.has(key):
+		return tire_cache[key]
+	var prof = [[0.62, -0.46], [0.78, -0.50], [0.93, -0.46], [0.985, -0.34], [1.0, -0.26], [1.0, 0.26], [0.985, 0.34], [0.93, 0.46], [0.78, 0.50], [0.62, 0.46]]
+	var seg = 36
+	var st = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in seg:
+		var a0 = i * TAU / seg
+		var a1 = (i + 1) * TAU / seg
+		for k in prof.size() - 1:
+			var p0 = prof[k]
+			var p1 = prof[k + 1]
+			var ta = (p1[1] - p0[1]) * w
+			var tr = (p1[0] - p0[0]) * r
+			var nl = Vector2(-tr, ta).normalized()
+			var pts = []
+			var nrm = []
+			var uvs = []
+			for q in [[p0, a0, 0.0], [p1, a0, 1.0], [p1, a1, 1.0], [p0, a1, 0.0]]:
+				var ang = q[1]
+				pts.append(Vector3(q[0][1] * w, q[0][0] * r * cos(ang), q[0][0] * r * sin(ang)))
+				nrm.append(Vector3(nl.x, nl.y * cos(ang), nl.y * sin(ang)))
+				uvs.append(Vector2(ang / TAU * 24.0, (k + q[2]) / float(prof.size() - 1)))
+			for tri in [[0, 1, 2], [0, 2, 3]]:
+				var ia = tri[0]
+				var ib = tri[1]
+				var ic = tri[2]
+				var gn = (pts[ib] - pts[ia]).cross(pts[ic] - pts[ia])
+				if gn.dot(nrm[ia]) > 0.0:
+					var tmp = ib
+					ib = ic
+					ic = tmp
+				for idx in [ia, ib, ic]:
+					st.set_normal(nrm[idx])
+					st.set_uv(uvs[idx])
+					st.add_vertex(pts[idx])
+	var mesh = st.commit()
+	tire_cache[key] = mesh
+	return mesh
+
+func make_wheel(par, x, y, z, r, w, front):
 	var n = Node3D.new()
 	n.position = Vector3(x, y, z)
 	par.add_child(n)
-	var m = MeshInstance3D.new()
+	var t = MeshInstance3D.new()
+	t.mesh = tire_mesh(r, w)
+	t.material_override = tire_mat
+	n.add_child(t)
+	var rim = MeshInstance3D.new()
 	var cm = CylinderMesh.new()
-	cm.top_radius = r
-	cm.bottom_radius = r
-	cm.height = w
-	cm.radial_segments = 16
+	cm.top_radius = r * 0.6
+	cm.bottom_radius = r * 0.6
+	cm.height = w * 0.84
+	cm.radial_segments = 32
 	cm.rings = 1
-	m.mesh = cm
-	m.material_override = mat(0x151515)
-	m.rotation_degrees = Vector3(0, 0, 90)
-	n.add_child(m)
-	var hb = MeshInstance3D.new()
-	var hm = CylinderMesh.new()
-	hm.top_radius = r * 0.55
-	hm.bottom_radius = r * 0.55
-	hm.height = w + 0.02
-	hb.mesh = hm
-	hb.material_override = mat(0x9a9ea3)
-	hb.rotation_degrees = Vector3(0, 0, 90)
-	n.add_child(hb)
-	for i in 6:
-		var a = i * TAU / 6.0
-		for sx in [-1, 1]:
-			box(n, Vector3(0.05, 0.09, 0.09), 0xdfe3e6, Vector3(sx * (w * 0.5 + 0.015), cos(a) * r * 0.32, sin(a) * r * 0.32))
-	wheels_proc.append({"n": n, "r": r, "front": front, "ang": 0.0})
+	rim.mesh = cm
+	rim.material_override = rim_mat
+	rim.rotation_degrees = Vector3(0, 0, 90)
+	n.add_child(rim)
+	for sx in [-1, 1]:
+		var hub = MeshInstance3D.new()
+		var hm = CylinderMesh.new()
+		hm.top_radius = r * 0.2
+		hm.bottom_radius = r * 0.24
+		hm.height = 0.05
+		hm.radial_segments = 16
+		hub.mesh = hm
+		hub.material_override = mat(0x2b2e33)
+		hub.rotation_degrees = Vector3(0, 0, 90)
+		hub.position = Vector3(sx * (w * 0.43 + 0.02), 0, 0)
+		n.add_child(hub)
+		for i in 6:
+			var a = i * TAU / 6.0
+			box(n, Vector3(0.05, 0.07, 0.07), 0xdfe3e6, Vector3(sx * (w * 0.43 + 0.02), cos(a) * r * 0.4, sin(a) * r * 0.4))
+	return {"n": n, "r": r, "front": front, "ang": 0.0}
 
 func glow(c, a):
 	var m = StandardMaterial3D.new()
@@ -299,7 +362,7 @@ func containers(list, par):
 func build_world():
 	box(self, Vector3(100000, 0.2, 105070), 0x5f7f45, Vector3(15000, -0.15, 52465)).material_override = tri_mat(tex["grass"], 0.2)
 	box(self, Vector3(540, 0.1, 270), 0x4a4d50, Vector3(0, -0.05, 65)).material_override = tri_mat(tex["asphalt"], 0.25)
-	box(self, Vector3(100000, 0.1, 20000), 0x1f6f9a, Vector3(15000, -0.3, -10070))
+	box(self, Vector3(100000, 0.1, 20000), 0x1f6f9a, Vector3(15000, -0.3, -10070)).material_override = water_mat
 	box(self, Vector3(540, 1, 1), 0x777777, Vector3(0, 0.3, -69.5))
 	var lst = []
 	for bx in [-128, -62, 62, 128]:
@@ -426,9 +489,16 @@ func collect_model(n):
 	for c in n.get_children():
 		var nm = String(c.name)
 		if c is MeshInstance3D and nm.begins_with("BODY"):
-			body_meshes.append([c, c.mesh.surface_get_material(0)])
+			var bm0 = c.mesh.surface_get_material(0)
+			if bm0 is StandardMaterial3D:
+				bm0.metallic = 0.4
+				bm0.roughness = 0.28
+				bm0.clearcoat_enabled = true
+				bm0.clearcoat = 0.6
+			body_meshes.append([c, bm0])
 		elif c is Node3D and nm.begins_with("W") and nm.contains("_r"):
-			wheels_mod.append({"n": c, "r": float(nm.split("_r")[1]) / 100.0, "front": nm.substr(1, 1) == "F", "ang": 0.0})
+			var pr = nm.split("_")
+			wheels_mod.append(make_wheel(c.get_parent(), c.position.x, c.position.y, c.position.z, float(pr[1].substr(1)) / 100.0, float(pr[2].substr(1)) / 100.0, nm.substr(1, 1) == "F"))
 		elif nm == "HITCH":
 			hz_model = -c.position.z
 		collect_model(c)
@@ -683,6 +753,7 @@ func _process(dt):
 	var t = Time.get_ticks_msec() / 1000.0
 	for i in cranes.size():
 		cranes[i].position.z = -73.0 + 27.0 * sin(t * 0.25 + i)
+	clock_t += dt
 	update_sky(dt)
 	update_traffic(t)
 	fill_audio()
@@ -728,6 +799,7 @@ func _process(dt):
 			w["n"].rotation = Vector3(w["ang"], steer if w["front"] else 0.0, 0.0)
 		update_interior()
 		refresh_trees()
+		refresh_posts()
 		near_shop = near_obj != null and near_obj["t"] != "posto"
 		update_hud()
 		if absf(speed) > 1.0:
@@ -848,6 +920,14 @@ func tx_win(x, y):
 		return Color(1.0, 0.85, 0.5)
 	return Color(0, 0, 0)
 
+func tx_tread(x, y):
+	var v = 0.09 + randf() * 0.03
+	if (x % 8) < 3:
+		v += 0.06
+	if (y % 16) < 2:
+		v += 0.04
+	return Color(v, v, v)
+
 func make_textures():
 	tex["asphalt"] = px_tex(64, 64, "tx_asphalt")
 	tex["grass"] = px_tex(128, 128, "tx_grass")
@@ -898,6 +978,18 @@ func make_textures():
 			c = Color(0.16, 0.2, 0.16)
 		im.set_pixel(i, j, c)
 	mapbg = ImageTexture.create_from_image(im)
+	tex["tread"] = px_tex(32, 32, "tx_tread")
+	tire_mat = StandardMaterial3D.new()
+	tire_mat.albedo_texture = tex["tread"]
+	tire_mat.roughness = 0.9
+	rim_mat = StandardMaterial3D.new()
+	rim_mat.albedo_color = Color(0.72, 0.74, 0.77)
+	rim_mat.metallic = 0.85
+	rim_mat.roughness = 0.3
+	water_mat = StandardMaterial3D.new()
+	water_mat.albedo_color = Color(0.1, 0.32, 0.5)
+	water_mat.metallic = 0.3
+	water_mat.roughness = 0.08
 
 func tri_mat(t, sc):
 	var m = StandardMaterial3D.new()
@@ -1123,6 +1215,77 @@ func refresh_trees():
 	tree_tr.multimesh.visible_instance_count = n
 	tree_cr.multimesh.visible_instance_count = n
 
+# ---------- nuvens e postes ----------
+func build_clouds():
+	var fn = FastNoiseLite.new()
+	fn.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	fn.frequency = 0.006
+	fn.fractal_octaves = 4
+	var gr = Gradient.new()
+	gr.offsets = PackedFloat32Array([0.45, 0.78])
+	gr.colors = PackedColorArray([Color(1, 1, 1, 0), Color(1, 1, 1, 0.85)])
+	var nt = NoiseTexture2D.new()
+	nt.noise = fn
+	nt.width = 512
+	nt.height = 512
+	nt.seamless = true
+	nt.color_ramp = gr
+	cloud_mat = StandardMaterial3D.new()
+	cloud_mat.albedo_texture = nt
+	cloud_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	cloud_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	cloud_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	cloud_mat.uv1_scale = Vector3(5, 5, 1)
+	var pm = PlaneMesh.new()
+	pm.size = Vector2(9000, 9000)
+	cloud_mi = MeshInstance3D.new()
+	cloud_mi.mesh = pm
+	cloud_mi.material_override = cloud_mat
+	cloud_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	cloud_mi.position = Vector3(0, 700, 0)
+	add_child(cloud_mi)
+
+func build_posts():
+	var mm = MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	var bm = BoxMesh.new()
+	bm.size = Vector3(0.14, 1.0, 0.14)
+	mm.mesh = bm
+	mm.instance_count = 260
+	posts_mm = MultiMeshInstance3D.new()
+	posts_mm.multimesh = mm
+	posts_mm.material_override = mat(0xf2f2f2)
+	add_child(posts_mm)
+
+func refresh_posts():
+	var cx = roundi(pos.x / 40.0)
+	var cz = roundi(pos.z / 40.0)
+	if Vector2(cx, cz) == posts_cell:
+		return
+	posts_cell = Vector2(cx, cz)
+	var n = 0
+	for r in roads:
+		if segd(pos.x, pos.z, r) > 260.0:
+			continue
+		var a = Vector3(r[0], 0, r[1])
+		var b = Vector3(r[2], 0, r[3])
+		var L = a.distance_to(b)
+		var base = (b - a) / L
+		var s0 = (pos.x - a.x) * base.x + (pos.z - a.z) * base.z
+		var right = Vector3(-base.z, 0, base.x)
+		for k in range(-6, 7):
+			var s = (floor(s0 / 40.0) + k) * 40.0
+			if s < 0.0 or s > L:
+				continue
+			var p = a + base * s
+			if near_city(p.x, p.z):
+				continue
+			for sd in [-1.0, 1.0]:
+				if n < 260:
+					posts_mm.multimesh.set_instance_transform(n, Transform3D(Basis(), p + right * 8.0 * sd + Vector3(0, 0.5, 0)))
+					n += 1
+	posts_mm.multimesh.visible_instance_count = n
+
 # ---------- faróis ----------
 func build_lights():
 	for x in [-0.8, 0.8]:
@@ -1160,6 +1323,9 @@ func update_sky(dt):
 	sky_mat.ground_horizon_color = hor
 	sky_mat.ground_bottom_color = top * 0.5
 	env_ref.ambient_light_energy = lerpf(0.3, 1.0, day)
+	cloud_mat.albedo_color = Color(0.25 + 0.75 * day, 0.25 + 0.75 * day, 0.3 + 0.7 * day, 1.0)
+	cloud_mat.uv1_offset = Vector3((pos.x / 9000.0 + clock_t * 0.0004) * 5.0, (pos.z / 9000.0) * 5.0, 0.0)
+	cloud_mi.position = Vector3(pos.x, 700.0, pos.z)
 	env_ref.fog_light_color = hor
 	var dark = day < 0.5
 	bmat.emission_energy_multiplier = (1.0 - day) * 1.5
@@ -1750,6 +1916,13 @@ func apply_cfg():
 	cam.far = [500.0, 900.0, 1500.0][q]
 	get_viewport().msaa_3d = Viewport.MSAA_4X if q == 2 else Viewport.MSAA_DISABLED
 	mini.visible = int(cfg["mini"]) == 1
+	var fx = q == 2 and RenderingServer.get_current_rendering_method() != "gl_compatibility"
+	env_ref.ssao_enabled = fx
+	env_ref.glow_enabled = fx
+	env_ref.adjustment_enabled = fx
+	env_ref.adjustment_saturation = 1.12
+	env_ref.adjustment_contrast = 1.06
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if q == 2 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 
 func take(o):
 	contract = o
