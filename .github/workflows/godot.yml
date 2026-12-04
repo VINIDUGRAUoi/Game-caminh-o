@@ -16,6 +16,7 @@ jobs:
           mkdir -p ~/.local/share/godot/export_templates
           cp -r /root/.local/share/godot/export_templates/$V.stable ~/.local/share/godot/export_templates/ || true
           mkdir -p build/windows
+          sed -i 's/rendering_method="gl_compatibility"/rendering_method="forward_plus"/' project.godot
           godot --headless --import || true
           godot --headless --export-release "Windows Desktop" build/windows/SimuladorPorto.exe
       - uses: actions/upload-artifact@v4
