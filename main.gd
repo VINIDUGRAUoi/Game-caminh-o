@@ -142,7 +142,7 @@ var tbs = []
 var fingers = {}
 var tb_on = {}
 
-func stage(t):
+func load_step(t):
 	load_lbl.text = "Carregando: " + t + "…"
 	await get_tree().process_frame
 
@@ -154,7 +154,7 @@ func _ready():
 	load_lbl.position = Vector2(40, 40)
 	load_lbl.add_theme_font_size_override("font_size", 32)
 	ll.add_child(load_lbl)
-	await stage("iniciando")
+	await load_step("iniciando")
 	randomize()
 	touch = DisplayServer.is_touchscreen_available()
 	cfg["q"] = 0 if touch else 2
@@ -166,9 +166,9 @@ func _ready():
 			e.physical_keycode = k
 			InputMap.action_add_event(a, e)
 	load_game()
-	await stage("texturas")
+	await load_step("texturas")
 	make_textures()
-	await stage("ambiente")
+	await load_step("ambiente")
 	env_ref = Environment.new()
 	env_ref.background_mode = Environment.BG_SKY
 	var sky = Sky.new()
@@ -191,26 +191,26 @@ func _ready():
 	cam.near = 0.05
 	cam.current = true
 	add_child(cam)
-	await stage("porto")
+	await load_step("porto")
 	build_world()
-	await stage("cidades e estradas")
+	await load_step("cidades e estradas")
 	build_cities()
-	await stage("vegetação e céu")
+	await load_step("vegetação e céu")
 	build_trees()
 	build_clouds()
 	build_posts()
-	await stage("caminhão")
+	await load_step("caminhão")
 	build_truck()
 	ring = make_ring(0xf2b600)
 	add_shop(-45, 150, "Garagem Suape", "garagem", "Suape")
 	add_shop(45, 150, "Posto Suape", "posto", "Suape")
 	add_shop(0, 140, "Central de Cargas – Suape", "carga", "Suape")
-	await stage("trânsito")
+	await load_step("trânsito")
 	init_traffic()
-	await stage("interface")
+	await load_step("interface")
 	build_ui()
 	setup_audio()
-	await stage("finalizando")
+	await load_step("finalizando")
 	set_truck(cur)
 	new_job()
 	apply_cfg()
@@ -257,9 +257,9 @@ func tire_mesh(r, w):
 		for k in prof.size() - 1:
 			var p0 = prof[k]
 			var p1 = prof[k + 1]
-			var ta = (p1[1] - p0[1]) * w
-			var tr = (p1[0] - p0[0]) * r
-			var nl = Vector2(-tr, ta).normalized()
+			var da = (p1[1] - p0[1]) * w
+			var dr = (p1[0] - p0[0]) * r
+			var nl = Vector2(-dr, da).normalized()
 			var pts = []
 			var nrm = []
 			var uvs = []
