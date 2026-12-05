@@ -1943,7 +1943,7 @@ func apply_cfg():
 	cam.far = [500.0, 900.0, 1500.0][q]
 	get_viewport().msaa_3d = Viewport.MSAA_4X if q == 2 else Viewport.MSAA_DISABLED
 	mini.visible = int(cfg["mini"]) == 1
-	var fx = q == 2 and RenderingServer.get_current_rendering_method() != "gl_compatibility"
+	var fx = q == 2 and RenderingServer.get_rendering_device() != null
 	env_ref.ssao_enabled = fx
 	env_ref.glow_enabled = fx
 	env_ref.adjustment_enabled = fx
