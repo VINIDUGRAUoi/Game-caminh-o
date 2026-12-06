@@ -1,14 +1,22 @@
 extends Node3D
 
 const CC = [0x1f4e9c, 0xb3261e, 0xe07b1a, 0x6b7480, 0x2f7d4f, 0xd9d9d9, 0x8a5a2b, 0x1c7c8c]
-const CAT = [["volvo750", "Volvo FH 750", 0], ["vw24280", "VW Constellation 24.280", 520000], ["cam3", "Caminhão Especial", 780000]]
+const CAT = [["volvo750", "Volvo FH 750", 0], ["vw24280", "VW Constellation 24.280", 520000], ["cam3", "Caminhão Especial", 780000], ["scania", "Scania R 450", 640000], ["merc", "Mercedes-Benz Actros", 720000], ["daf", "DAF XF 530", 690000]]
+const STATS = {"volvo750": [28.0, 1.0, 1.0, 1.0], "vw24280": [26.0, 0.9, 1.0, 1.1], "cam3": [24.0, 1.15, 1.1, 0.9], "scania": [30.0, 1.05, 1.0, 1.0], "merc": [29.0, 1.0, 1.1, 1.05], "daf": [31.0, 1.1, 0.95, 1.0]}
+const DEFC = {"scania": 0x1f4e9c, "merc": 0xc7ccd1, "daf": 0xf2f2f2}
+const TRL = [["bau", "Baú / contêiner", 0], ["tanque", "Tanque (líquidos)", 190000], ["cacamba", "Caçamba (granel)", 160000]]
 const PAL = [-1, 0xc0392b, 0x1f4e9c, 0x2f7d4f, 0xe07b1a, 0x222222, 0xd9d9d9, 0xf2c200]
 const CABS = {"fh540": Vector3(0.6, 1.85, 2.1), "volvo750": Vector3(0.62, 1.78, 2.4), "vw24280": Vector3(0.55, 1.45, 2.75), "cam3": Vector3(0.62, 1.7, 2.4)}
 const HUBS = {"volvo750": [[2.75, true], [-0.4, false]], "vw24280": [[3.3, true], [-2.1, false], [-3.4, false]], "cam3": [[3.1, true], [0.0, false]]}
 const CITYDEF = [["Recife", "Brasil", 40, 5, 6], ["João Pessoa", "Brasil", 115, 0, 5], ["Natal", "Brasil", 290, -20, 5], ["Fortaleza", "Brasil", 515, -385, 6], ["Maceió", "Brasil", -140, -85, 5], ["Salvador", "Brasil", -510, -385, 7], ["Brasília", "Brasil", -820, -1420, 6], ["Rio de Janeiro", "Brasil", -1600, -910, 8], ["São Paulo", "Brasil", -1690, -1280, 9], ["Buenos Aires", "Argentina", -2890, -2570, 9], ["Montevidéu", "Uruguai", -2930, -2330, 5], ["Assunção", "Paraguai", -1860, -2500, 5], ["La Paz", "Bolívia", -890, -3650, 5], ["Lima", "Peru", -400, -4610, 8], ["Bogotá", "Colômbia", 1440, -4300, 8]]
 const DEAL = ["Recife", "Fortaleza", "Salvador", "Brasília", "Rio de Janeiro", "São Paulo"]
 const SHOPN = ["Supermercado", "Padaria", "Farmácia", "Borracharia", "Oficina Mecânica", "Restaurante", "Autopeças", "Banco", "Hotel", "Churrascaria", "Loja de Pneus", "Lanchonete"]
-const CARGO = ["Eletrônicos", "Alimentos", "Peças de motor", "Bebidas", "Móveis", "Medicamentos", "Café", "Roupas"]
+const CARGO = ["Eletrônicos", "Alimentos", "Peças de motor", "Bebidas", "Móveis", "Medicamentos", "Café", "Roupas", "Vidros", "Combustível", "Produtos químicos", "Areia", "Grãos"]
+const FRAG = ["Eletrônicos", "Medicamentos", "Vidros", "Móveis"]
+const HAZ = ["Combustível", "Produtos químicos"]
+const NEEDT = {"Combustível": "tanque", "Produtos químicos": "tanque", "Areia": "cacamba", "Grãos": "cacamba"}
+const ACH = [["first", "Primeira entrega", "Conclua um frete."], ["d10", "Profissional", "Conclua 10 entregas."], ["d50", "Veterano da estrada", "Conclua 50 entregas."], ["km100", "Na estrada", "Rode 100 km."], ["km1000", "Rodoviário", "Rode 1.000 km."], ["clean5", "Motorista exemplar", "5 entregas seguidas sem multa."], ["rich", "Milionário", "Tenha R$ 1.000.000."], ["fleet", "Dono de frota", "Tenha 3 caminhões."], ["rep50", "Nome respeitado", "Chegue a 50 de reputação."], ["hazard", "Carga perigosa", "Entregue uma carga perigosa."], ["fragile", "Mãos de seda", "Entregue carga frágil com 90% ou mais de integridade."], ["driver", "Chefe", "Contrate um motorista."]]
+
 const BCOL = [0xcfd2d6, 0xe0cdb0, 0xb9c4cc, 0xd9a79a, 0x9fb0a0]
 const CO = {"Brasil": [1.6, Color(0.36, 0.6, 0.31)], "Argentina": [1.0, Color(0.56, 0.7, 0.85)], "Uruguai": [0.45, Color(0.85, 0.76, 0.48)], "Paraguai": [0.55, Color(0.79, 0.55, 0.55)], "Bolívia": [0.9, Color(0.77, 0.64, 0.35)], "Peru": [1.0, Color(0.79, 0.49, 0.36)], "Colômbia": [0.9, Color(0.88, 0.76, 0.3)]}
 const MX0 = -32000.0
@@ -19,7 +27,7 @@ const MIX = 22050.0
 const HZS = {"volvo750": 0.2, "vw24280": 3.2, "cam3": -0.3}
 const GT = [0.0, 0.13, 0.25, 0.39, 0.56, 0.76, 1.0]
 const GM = [0.0, 1.1, 1.05, 1.0, 0.95, 0.9, 0.85]
-const CW = {"Eletrônicos": [6, 16], "Alimentos": [12, 28], "Peças de motor": [18, 32], "Bebidas": [16, 30], "Móveis": [8, 20], "Medicamentos": [4, 12], "Café": [14, 28], "Roupas": [5, 14]}
+const CW = {"Eletrônicos": [6, 16], "Alimentos": [12, 28], "Peças de motor": [18, 32], "Bebidas": [16, 30], "Móveis": [8, 20], "Medicamentos": [4, 12], "Café": [14, 28], "Roupas": [5, 14], "Vidros": [6, 16], "Combustível": [20, 32], "Produtos químicos": [15, 28], "Areia": [10, 30], "Grãos": [14, 30]}
 
 var mats = {}
 var K = []
@@ -100,7 +108,7 @@ var proc_on = true
 var hz_model = 1.5
 var body_meshes = []
 var shell
-var cfg = {"q": 1, "vol": 70, "sens": 1.0, "mph": 0, "mini": 1, "lights": 1, "gear": 0, "wload": 1, "rel": 1, "wx": 0}
+var cfg = {"q": 1, "vol": 70, "sens": 1.0, "mph": 0, "mini": 1, "lights": 1, "gear": 0, "wload": 1, "rel": 1, "wx": 0, "ctl": 0, "bscale": 1.0, "bpos": {}, "lowp": 0, "tiltinv": 0, "mirr": 0}
 var tod = 9.0
 var fuel = 1.0
 var contract = null
@@ -173,18 +181,113 @@ var set_btn
 var set_pn
 var set_box
 var gear_btns = []
+var dmg = 0.0
+var maxe = 28.0
+var fatigue = 0.0
+var fat_prev = 0.0
+var rep = 10.0
+var stats = {"km": 0.0, "deliv": 0, "fines": 0, "crashes": 0, "earned": 0.0, "vmax": 0.0, "time": 0.0, "ontime": 0, "clean": 0}
+var ach = {}
+var drivers = {}
+var drv_t = 0.0
+var slot = 1
+var note_txt = ""
+var note_t = 0.0
+var note_lbl
+var fat_ov
+var fine_cd = 0.0
+var police_cd = 0.0
+var cargo_hp = 100.0
+var ctime = 0.0
+var smoke_fx
+var autosave_t = 0.0
+var cps = []
+var drowsy_t = 0.0
+var drowsy_dir = 1.0
+var drowsy_wait = 6.0
+var ach_t = 2.0
+var own_tr = {"bau": true}
+var steer_in = 0.0
+var wang = 0.0
+var wheel_ctl
+var wheel_finger = -1
+var wheel_a0 = 0.0
+var tilt0 = 0.0
+var edit_mode = false
+var edit_done
+var tb_list = []
+var edit_drag = null
+var lr_btns = []
+var load_bar
+var load_n = 0
+var lowp_on = 0
+var mir_vp_l
+var mir_vp_r
+var mir_cam_l
+var mir_cam_r
+var mir_tr_l
+var mir_tr_r
+var sig_t = 0.0
+var sig_dir = 0.0
+var sig_ph = 0.0
+var tick_t = 0.0
+var hiss = 0.0
+var ph5 = 0.0
+var lp1 = 0.0
+var nz2 = 0.0
+var amb = 0.0
+var prev_spd = 0.0
+var tr_cur = "bau"
+var trl_tank
+var trl_dump
+var lights = []
+var peds = []
+var light_cell = Vector2(1e9, 1e9)
+var light_mats = []
+var viol_cd = 0.0
+var ped_cd = 0.0
 
 func load_step(t):
 	load_lbl.text = "Carregando: " + t + "…"
+	var pr = {"iniciando": 5, "texturas": 15, "ambiente": 22, "porto": 28, "cidades e estradas": 40, "relevo": 60, "vegetação e céu": 72, "caminhão": 80, "trânsito": 88, "interface": 94, "finalizando": 98}.get(t, 0)
+	load_bar.value = maxf(load_bar.value, float(pr))
 	await get_tree().process_frame
 
 func _ready():
 	RenderingServer.set_default_clear_color(Color(0.04, 0.07, 0.1))
 	var ll = CanvasLayer.new()
 	add_child(ll)
+	var lv = get_viewport().get_visible_rect().size
+	var lbg = ColorRect.new()
+	lbg.color = Color(0.04, 0.07, 0.1)
+	lbg.size = lv
+	ll.add_child(lbg)
+	var ltt = Label.new()
+	ltt.text = "SIMULADOR PORTO"
+	ltt.add_theme_font_size_override("font_size", 72)
+	ltt.add_theme_color_override("font_color", Color(0.95, 0.7, 0.0))
+	ltt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ltt.size = Vector2(lv.x, 100)
+	ltt.position = Vector2(0, lv.y * 0.26)
+	ll.add_child(ltt)
+	var lst = Label.new()
+	lst.text = "Caminhoneiro · América do Sul"
+	lst.add_theme_font_size_override("font_size", 28)
+	lst.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lst.size = Vector2(lv.x, 40)
+	lst.position = Vector2(0, lv.y * 0.26 + 100.0)
+	ll.add_child(lst)
+	load_bar = ProgressBar.new()
+	load_bar.size = Vector2(lv.x * 0.5, 18)
+	load_bar.position = Vector2(lv.x * 0.25, lv.y * 0.62)
+	load_bar.max_value = 100.0
+	load_bar.show_percentage = false
+	ll.add_child(load_bar)
 	load_lbl = Label.new()
-	load_lbl.position = Vector2(40, 40)
-	load_lbl.add_theme_font_size_override("font_size", 32)
+	load_lbl.add_theme_font_size_override("font_size", 26)
+	load_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	load_lbl.size = Vector2(lv.x, 40)
+	load_lbl.position = Vector2(0, lv.y * 0.62 + 30.0)
 	ll.add_child(load_lbl)
 	await load_step("iniciando")
 	randomize()
@@ -237,11 +340,13 @@ func _ready():
 		tcnt += 1
 		if tcnt % 3 == 0:
 			await load_step("relevo")
+	build_checkpoints()
 	await load_step("vegetação e céu")
 	build_trees()
 	build_clouds()
 	build_posts()
 	build_rain()
+	build_lights_pool()
 	await load_step("caminhão")
 	build_truck()
 	ring = make_ring(0xf2b600)
@@ -255,6 +360,7 @@ func _ready():
 	setup_audio()
 	await load_step("finalizando")
 	set_truck(cur)
+	set_trailer(tr_cur)
 	new_job()
 	apply_cfg()
 	refresh_k()
@@ -530,10 +636,32 @@ func build_truck():
 	for zz in [-9.2, -10.5, -11.8]:
 		for x in [1.1, -1.1]:
 			wheel(trailer, x, 0.55, zz, 0.55, 0.4)
+	trl_tank = Node3D.new()
+	trailer.add_child(trl_tank)
+	var tcm = MeshInstance3D.new()
+	var tcy = CylinderMesh.new()
+	tcy.top_radius = 1.3
+	tcy.bottom_radius = 1.3
+	tcy.height = 12.0
+	tcm.mesh = tcy
+	tcm.material_override = mat(0xc9ced2)
+	tcm.rotation.x = PI / 2.0
+	tcm.position = Vector3(0, 2.9, -6.3)
+	trl_tank.add_child(tcm)
+	trl_dump = Node3D.new()
+	trailer.add_child(trl_dump)
+	box(trl_dump, Vector3(2.6, 0.3, 12.2), 0xe07b1a, Vector3(0, 1.75, -6.3))
+	for sx in [-1.3, 1.3]:
+		box(trl_dump, Vector3(0.2, 1.7, 12.2), 0xe07b1a, Vector3(sx, 2.7, -6.3))
+	for zz in [-0.2, -12.4]:
+		box(trl_dump, Vector3(2.6, 1.7, 0.2), 0xe07b1a, Vector3(0, 2.7, zz))
+	trl_tank.visible = false
+	trl_dump.visible = false
 	load_mesh = box(trailer, Vector3(2.6, 2.6, 12.2), 0x1f4e9c, Vector3(0, 3.05, -6.3))
-	load_mesh.visible = false
+	lm_vis(false)
 	build_interior()
 	build_lights()
+	build_smoke()
 
 func set_truck(id):
 	show_id = id
@@ -544,7 +672,7 @@ func set_truck(id):
 	wheels_mod = []
 	hz_model = 1.5
 	var path = "res://t_%s.glb" % id
-	if ResourceLoader.exists(path):
+	if int(cfg["lowp"]) == 0 and ResourceLoader.exists(path):
 		var ps = load(path)
 		if ps:
 			model = ps.instantiate()
@@ -668,7 +796,7 @@ func update_interior():
 func apply_paint():
 	var o = own.get(show_id, null)
 	var c = o["paint"] if o else -1
-	var col = Color.hex(0xf2f2f2ff) if c < 0 else Color.hex((c << 8) | 0xff)
+	var col = Color.hex((DEFC.get(show_id, 0xf2f2f2) << 8) | 0xff) if c < 0 else Color.hex((c << 8) | 0xff)
 	cab_mat.albedo_color = col
 	for bm in body_meshes:
 		if bm[1] == null:
@@ -682,10 +810,11 @@ func apply_paint():
 
 func apply_upg():
 	var o = own.get(cur, {"mo": 0, "fr": 0, "pn": 0})
-	maxs = 28.0 + 3.0 * o["mo"]
-	acc = 1.0 + 0.2 * o["mo"]
-	brk = 1.0 + 0.25 * o["fr"]
-	strg = 1.0 + 0.08 * o["pn"]
+	var stt = STATS.get(cur, [28.0, 1.0, 1.0, 1.0])
+	maxs = stt[0] + 3.0 * o["mo"]
+	acc = stt[1] + 0.2 * o["mo"]
+	brk = stt[2] + 0.25 * o["fr"]
+	strg = stt[3] + 0.08 * o["pn"]
 
 # ---------- jogo ----------
 func push(p, r):
@@ -720,10 +849,10 @@ func auto_shift(dt):
 	if gear_cd > 0.0:
 		return
 	var v = maxf(speed, 0.0)
-	if gear < 6 and v > maxs * GT[gear] * 0.85:
+	if gear < 6 and v > maxe * GT[gear] * 0.85:
 		gear += 1
 		gear_cd = 0.6
-	elif gear > 1 and v < maxs * GT[gear - 1] * 0.72:
+	elif gear > 1 and v < maxe * GT[gear - 1] * 0.72:
 		gear -= 1
 		gear_cd = 0.4
 
@@ -741,6 +870,7 @@ func drive(dt):
 	var dn = Input.is_action_pressed("brk")
 	var l = 1.0 if Input.is_action_pressed("left") else 0.0
 	var r = 1.0 if Input.is_action_pressed("right") else 0.0
+	maxe = maxs * (1.0 - 0.3 * dmg / 100.0)
 	if int(cfg["gear"]) == 1:
 		if Input.is_action_just_pressed("gup"):
 			gear = mini(6, gear + 1)
@@ -753,7 +883,7 @@ func drive(dt):
 	var bf = 1.0 + 0.6 * lm / 30.0
 	var sf = 1.0 / (1.0 + 0.25 * lm / 30.0)
 	var grip = 1.0 - 0.45 * wet
-	var top = maxf(1.0, maxs * GT[gear])
+	var top = maxf(1.0, maxe * GT[gear])
 	var rpr = clampf(speed / top, 0.0, 1.3)
 	rpm01 = lerpf(rpm01, maxf(rpr, 0.12 + (0.1 if up else 0.0)), minf(1.0, dt * 8.0))
 	var gs = grade / sqrt(1.0 + grade * grade)
@@ -767,9 +897,9 @@ func drive(dt):
 			var lug = 1.0
 			if gear > 1 and rq < 0.18:
 				lug = 0.3 + rq * 3.9
-			a = minf(5.5 * GM[gear] * acc / mf * (1.0 - rq * rq * rq) * lug, 8.3 * grip)
+			a = minf(5.5 * GM[gear] * acc * (1.0 - 0.4 * dmg / 100.0) / mf * (1.0 - rq * rq * rq) * lug, 8.3 * grip)
 	elif dn:
-		a = -14.0 * brk * grip / bf if speed > 0.5 else -4.0
+		a = -14.0 * brk * (1.0 - 0.35 * dmg / 100.0) * grip / bf if speed > 0.5 else -4.0
 	elif absf(speed) < 0.4:
 		hold = true
 	else:
@@ -783,9 +913,13 @@ func drive(dt):
 		a = -speed / dt
 	if Input.is_action_pressed("hand"):
 		a = -signf(speed) * minf(absf(speed) / dt, 16.0 * grip / bf)
-	speed = clampf(speed + a * dt, -6.0, maxs * 1.12)
+	speed = clampf(speed + a * dt, -6.0, maxe * 1.12)
 	fuel = maxf(0.0, fuel - absf(speed) * dt * (1.0 + 0.6 * lm / 30.0 + 3.0 * maxf(0.0, grade)) / 60000.0)
-	steer += ((l - r) * 0.55 * strg * sf / (1.0 + absf(speed) * 0.06) - steer) * minf(1.0, dt * 5.0 * sf)
+	var si = l - r
+	if touch and int(cfg["ctl"]) > 0:
+		si = steer_in
+	var pull = 0.03 * clampf((dmg - 30.0) / 70.0, 0.0, 1.0) + (drowsy_dir * 0.35 if drowsy_t > 0.0 else 0.0)
+	steer += (si * 0.55 * strg * sf / (1.0 + absf(speed) * 0.06) + pull - steer) * minf(1.0, dt * 5.0 * sf)
 	var yr = speed * tan(steer) / 5.0
 	if absf(speed) > 1.0:
 		var ym = 10.8 * grip / (1.0 + 0.45 * lm / 30.0) / absf(speed)
@@ -797,6 +931,7 @@ func drive(dt):
 	th = h - clampf(h - th, -1.3, 1.3)
 	th += speed * sin(h - th) / 10.0 * dt
 	var hit = false
+	var hit_car = false
 	var np = push(pos, 1.25)
 	if np != pos:
 		pos = np
@@ -824,11 +959,14 @@ func drive(dt):
 				if dl < c[1] + 1.4 and dl > 0.001:
 					pos += dv / dl * (c[1] + 1.4 - dl) * 0.6
 					hit = true
+					if v["kind"] in [0, 5, 6, 7, 8]:
+						hit_car = true
 	if hit:
+		var v0 = absf(speed)
 		speed *= 0.6
 		if hit_cd <= 0.0:
-			money = maxf(0.0, money - 1500.0)
 			hit_cd = 1.5
+			on_crash(v0, hit_car)
 	hit_cd -= dt
 	pos.z = maxf(-66.0, pos.z)
 	if absf(pos.x) < 235.0 and pos.z < 195.0 and absf(speed) * 3.6 > 30.0:
@@ -869,7 +1007,7 @@ func mission(dt):
 	if stage < 2:
 		var inn = dc < 5.0 and absf(speed) < 1.2
 		prog = (prog + dt / 3.5) if inn else maxf(0.0, prog - dt)
-		load_mesh.visible = stage == 1 or prog > 0.0
+		lm_vis(stage == 1 or prog > 0.0)
 		var off = 12.0 * (1.0 - minf(1.0, prog)) if stage == 0 else 12.0 * minf(1.0, prog)
 		load_mesh.position = Vector3(0, 3.05 + off, -6.3)
 		if prog >= 1.0:
@@ -878,7 +1016,7 @@ func mission(dt):
 				stage = 1
 			else:
 				stage = 2
-				load_mesh.visible = false
+				lm_vis(false)
 		msg = ("Porto 1/3 Coleta: vá ao círculo amarelo no pátio e pare" if stage == 0 else "Porto 2/3 Entrega: leve ao guindaste de cais e pare embaixo") + "  [%d%%]" % int(prog * 100)
 	else:
 		msg = "Porto 3/3 Saída: volte à portaria"
@@ -896,6 +1034,7 @@ func _process(dt):
 		cranes[i].position.z = -73.0 + 27.0 * sin(t * 0.25 + i)
 	clock_t += dt
 	update_weather(dt)
+	update_misc(dt)
 	update_sky(dt)
 	update_traffic(t)
 	fill_audio()
@@ -930,16 +1069,17 @@ func _process(dt):
 		n.visible = not cv
 	if started:
 		near_obj = find_near()
-		if not map_open and not set_open:
+		if not map_open and not set_open and not edit_mode:
 			drive(dt)
 			if contract == null:
 				mission(dt)
 			else:
 				contract_logic(dt)
+			update_driving(dt)
 			if near_obj != null and near_obj["t"] == "posto" and absf(speed) < 1.5 and fuel < 1.0:
 				var add = minf(1.0 - fuel, dt * 0.15)
 				fuel += add
-				money = maxf(0.0, money - add * 400.0 * 6.2)
+				money = maxf(0.0, money - add * 400.0 * fprice(near_obj))
 			if near_obj != null and near_obj["t"] != "posto" and Input.is_action_just_pressed("enter"):
 				open_obj(near_obj)
 		sync_truck()
@@ -970,19 +1110,39 @@ func _process(dt):
 		var a = t * 0.35
 		cam.global_position = pos + Vector3(sin(a) * 11.0, 3.2, cos(a) * 11.0)
 		cam.look_at(pos + Vector3(0, 1.8, -1))
+	var cm = int(cfg["ctl"])
+	if touch and cm == 1:
+		if wheel_finger < 0:
+			wang = move_toward(wang, 0.0, dt * 6.0)
+		steer_in = clampf(-wang / 1.3, -1.0, 1.0)
+		if wheel_ctl != null:
+			wheel_ctl.queue_redraw()
+	elif touch and cm == 2:
+		var tv = (tilt_angle() - tilt0) / 0.5
+		steer_in = clampf(-tv, -1.0, 1.0) * (-1.0 if int(cfg["tiltinv"]) == 1 else 1.0)
+	else:
+		steer_in = 0.0
+	update_mirrors()
 	rain_fx.global_position = cam.global_position + Vector3(0, 12, 0)
 	var rn_on = rain > 0.12
 	if rain_fx.emitting != rn_on:
 		rain_fx.emitting = rn_on
 	rain_mat.albedo_color = Color(0.75, 0.82, 0.9, 0.1 + 0.3 * rain)
-	set_btn.visible = started and not map_open and not set_open
+	set_btn.visible = started and not map_open and not set_open and not edit_mode
+	if edit_done != null:
+		edit_done.visible = edit_mode
 	if touch:
-		touch_ui.visible = started and not map_open and not set_open
+		touch_ui.visible = (started and not map_open and not set_open) or edit_mode
+		if wheel_ctl != null:
+			wheel_ctl.visible = int(cfg["ctl"]) == 1
+		for lb2 in lr_btns:
+			if is_instance_valid(lb2):
+				lb2.visible = int(cfg["ctl"]) == 0 or edit_mode
 		for gb in gear_btns:
 			if is_instance_valid(gb):
-				gb.visible = int(cfg["gear"]) == 1
+				gb.visible = int(cfg["gear"]) == 1 or edit_mode
 		if is_instance_valid(te_btn):
-			te_btn.visible = near_shop
+			te_btn.visible = near_shop or edit_mode
 	arrow_ctrl.visible = started and (gps != null or arrow_target != null) and not map_open
 	if started:
 		if gps != null:
@@ -1014,9 +1174,43 @@ func over_tb(p):
 			return true
 	return false
 
+func wheel_hit(p):
+	if wheel_ctl == null or not wheel_ctl.is_inside_tree() or not touch_ui.visible:
+		return false
+	var c = wheel_ctl.global_position + wheel_ctl.size / 2.0
+	return p.distance_to(c) < wheel_ctl.size.x * 0.6
+
+func wheel_angle(p):
+	var c = wheel_ctl.global_position + wheel_ctl.size / 2.0
+	return (p - c).angle()
+
 func _input(e):
 	if not touch:
 		return
+	if edit_mode:
+		if e is InputEventScreenTouch:
+			edit_drag = null
+			if e.pressed:
+				for t in tb_list:
+					if Rect2(t[0].global_position - t[3] / 2.0, t[3]).has_point(e.position):
+						edit_drag = t
+			else:
+				save_game()
+		elif e is InputEventScreenDrag and edit_drag != null:
+			edit_drag[0].position += e.relative
+			var o = edit_drag[0].position - edit_drag[2]
+			cfg["bpos"][edit_drag[1]] = [o.x, o.y]
+		return
+	if int(cfg["ctl"]) == 1 and started and not set_open:
+		if e is InputEventScreenTouch:
+			if e.pressed and wheel_finger < 0 and wheel_hit(e.position):
+				wheel_finger = e.index
+				wheel_a0 = wheel_angle(e.position) - wang
+			elif not e.pressed and e.index == wheel_finger:
+				wheel_finger = -1
+		elif e is InputEventScreenDrag and e.index == wheel_finger:
+			wang = clampf(wrapf(wheel_angle(e.position) - wheel_a0, -PI, PI), -1.9, 1.9)
+			return
 	if e is InputEventScreenTouch:
 		if e.pressed:
 			fingers[e.index] = e.position
@@ -1356,8 +1550,9 @@ func refresh_trees():
 		return
 	tree_cell = Vector2(cx, cz)
 	var n = 0
-	for i in range(-8, 9):
-		for j in range(-8, 9):
+	var trr = 5 if int(cfg["lowp"]) == 1 else 8
+	for i in range(-trr, trr + 1):
+		for j in range(-trr, trr + 1):
 			var gx = cx + i
 			var gz = cz + j
 			var x = gx * 30.0 + (hsh(gx, gz) - 0.5) * 24.0
@@ -1542,6 +1737,34 @@ func mk_vehicle(kind):
 		for p in [[1.2, 2.4], [-1.2, 2.4], [1.2, -1.5], [-1.2, -1.5]]:
 			tyre(g, p[0], 0.6, p[1], 0.6, 0.4)
 		return [g, [[3.0, 3.2], [-9.0, 6.2]]]
+	elif kind == 5:
+		box(g, Vector3(2.0, 1.9, 4.8), 0xf2f2f2, Vector3(0, 1.5, 0))
+		box(g, Vector3(2.02, 0.6, 1.2), 0x9fb6c4, Vector3(0, 1.9, 1.4))
+		box(g, Vector3(2.02, 0.4, 4.0), col, Vector3(0, 1.1, -0.2))
+		for p in [[0.95, 1.5], [-0.95, 1.5], [0.95, -1.5], [-0.95, -1.5]]:
+			tyre(g, p[0], 0.38, p[1], 0.38, 0.25)
+		return [g, [[0.0, 3.0]]]
+	elif kind == 6:
+		box(g, Vector3(0.5, 0.7, 1.9), col, Vector3(0, 0.8, 0))
+		box(g, Vector3(0.45, 0.8, 0.5), 0x222222, Vector3(0, 1.45, 0))
+		tyre(g, 0.0, 0.35, 0.8, 0.35, 0.15)
+		tyre(g, 0.0, 0.35, -0.8, 0.35, 0.15)
+		return [g, [[0.0, 1.2]]]
+	elif kind == 7:
+		box(g, Vector3(1.9, 0.9, 4.4), col, Vector3(0, 0.95, 0))
+		box(g, Vector3(1.7, 0.8, 2.4), 0x9fb6c4, Vector3(0, 1.75, -0.2))
+		for p in [[0.9, 1.4], [-0.9, 1.4], [0.9, -1.4], [-0.9, -1.4]]:
+			tyre(g, p[0], 0.4, p[1], 0.4, 0.28)
+		return [g, [[0.0, 2.6]]]
+	elif kind == 8:
+		box(g, Vector3(1.8, 0.7, 4.2), 0xf4f4f4, Vector3(0, 0.75, 0))
+		box(g, Vector3(1.82, 0.25, 3.8), 0x1f4e9c, Vector3(0, 0.8, 0))
+		box(g, Vector3(1.6, 0.6, 2.2), 0x23343f, Vector3(0, 1.4, -0.2))
+		box(g, Vector3(0.5, 0.2, 0.3), 0xff2020, Vector3(-0.4, 1.85, -0.2))
+		box(g, Vector3(0.5, 0.2, 0.3), 0x2050ff, Vector3(0.4, 1.85, -0.2))
+		for p in [[0.85, 1.3], [-0.85, 1.3], [0.85, -1.3], [-0.85, -1.3]]:
+			tyre(g, p[0], 0.35, p[1], 0.35, 0.25)
+		return [g, [[0.0, 2.6]]]
 	box(g, Vector3(3.2, 2.4, 7.0), 0xe8a500, Vector3(0, 2.0, 0))
 	box(g, Vector3(1.0, 1.0, 9.0), 0x555555, Vector3(0, 4.6, 5.0))
 	box(g, Vector3(2.6, 2.6, 12.2), col, Vector3(0, 6.4, 10.0))
@@ -1551,7 +1774,7 @@ func mk_vehicle(kind):
 
 func add_traffic(kind, a, b, spd, ph, lane):
 	var v = mk_vehicle(kind)
-	traffic.append({"g": v[0], "rad": v[1], "a": a, "b": b, "L": a.distance_to(b), "v": spd, "ph": ph, "lane": lane})
+	traffic.append({"g": v[0], "rad": v[1], "a": a, "b": b, "L": a.distance_to(b), "v": spd, "ph": ph, "lane": lane, "kind": kind})
 
 func init_traffic():
 	add_traffic(3, Vector3(-95, 0, -29), Vector3(95, 0, -29), 7.0, 0.0, 0.0)
@@ -1562,9 +1785,16 @@ func init_traffic():
 		var b = Vector3(r[2], 0, r[3])
 		var L = a.distance_to(b)
 		for i in clampi(int(L / 1800.0), 1, 4):
-			add_traffic(randi() % 3, a, b, randf_range(10.0, 20.0), randf() * 2.0 * L, 3.6)
+			add_traffic([0, 0, 1, 2, 5, 6, 7][randi() % 7], a, b, randf_range(10.0, 20.0), randf() * 2.0 * L, 3.6)
+		if L > 2500.0:
+			add_traffic(8, a, b, 17.0, randf() * 2.0 * L, 3.6)
+	for c in cities:
+		for i in 3:
+			var sx = c["x"] + (randi() % 5 - 2) * 64.0
+			add_traffic([0, 5, 6, 7][randi() % 4], Vector3(sx, 0, c["z"] - c["R"] * 0.8), Vector3(sx, 0, c["z"] + c["R"] * 0.8), randf_range(6.0, 10.0), randf() * 2.0 * c["R"], 6.0)
 
 func update_traffic(t):
+	var vr = 300.0 if int(cfg["lowp"]) == 1 else 600.0
 	for v in traffic:
 		var L = v["L"]
 		var d = fposmod(v["ph"] + t * v["v"], 2.0 * L)
@@ -1575,7 +1805,7 @@ func update_traffic(t):
 		var g = v["g"]
 		g.position = v["a"] + base * s + Vector3(-dir.z, 0, dir.x) * v["lane"]
 		g.rotation.y = atan2(dir.x, dir.z)
-		g.visible = absf(g.position.x - pos.x) < 600.0 and absf(g.position.z - pos.z) < 600.0
+		g.visible = absf(g.position.x - pos.x) < vr and absf(g.position.z - pos.z) < vr
 		if g.visible:
 			g.position.y = ter_y(g.position.x, g.position.z)
 
@@ -1613,6 +1843,18 @@ func fill_audio():
 			ph2 = fposmod(ph2 + 220.0 / MIX, 1.0)
 			ph4 = fposmod(ph4 + 277.0 / MIX, 1.0)
 			smp += (signf(sin(ph2 * TAU)) + signf(sin(ph4 * TAU))) * 0.06
+		if tick_t > 0.0:
+			ph5 = fposmod(ph5 + 1800.0 / MIX, 1.0)
+			smp += sin(ph5 * TAU) * 0.3 * (tick_t / 0.03)
+			tick_t -= 1.0 / MIX
+		if hiss > 0.0:
+			var wn = randf_range(-1.0, 1.0)
+			lp1 += (wn - lp1) * 0.15
+			smp += (wn - lp1) * 0.22 * minf(1.0, hiss / 0.3)
+			hiss -= 1.0 / MIX
+		if amb > 0.02:
+			nz2 = nz2 * 0.99 + randf_range(-1.0, 1.0) * 0.02
+			smp += nz2 * 0.9 * amb
 		buf[i] = Vector2(smp, smp) * vol
 	pb.push_buffer(buf)
 
@@ -1797,8 +2039,12 @@ func gen_offers(org):
 		var cg = CARGO[randi() % CARGO.size()]
 		var cwr = CW.get(cg, [8, 24])
 		var ton = randi_range(cwr[0], cwr[1])
+		var flag = 2 if HAZ.has(cg) else (1 if FRAG.has(cg) else 0)
+		var tight = randf() < 0.35
 		var pay = (5000.0 + dist * 8.0) * (1.5 if d["c"] != org["c"] else 1.0) * (0.8 + ton / 50.0)
-		offers.append({"dest": d, "cargo": cg, "pay": pay, "dist": dist, "ton": ton})
+		pay *= (1.0 + rep / 200.0) * (1.35 if tight else 1.0) * (1.0 if flag == 0 else (1.25 if flag == 1 else 1.6))
+		var dl = dist / 16.0 * (0.85 if tight else 1.3) + 90.0
+		offers.append({"dest": d, "cargo": cg, "pay": pay, "dist": dist, "ton": ton, "flag": flag, "tight": tight, "dl": dl, "need": NEEDT.get(cg, "")})
 
 func open_obj(o):
 	started = false
@@ -1829,6 +2075,7 @@ func update_hud():
 		s += "SEM COMBUSTÍVEL! Procure um posto.\n"
 	elif fuel < 0.15:
 		s += "Combustível baixo!\n"
+	s += "Limite %d km/h · Dano %d%% · Cansaço %d%% · Rep. %d\n" % [int(limit_kmh(pos.x, pos.z)), int(dmg), int(fatigue * 100.0), int(rep)]
 	var gtxt = "R" if speed < -0.3 else str(gear)
 	s += "Câmbio %s · Marcha %s · %d rpm\n" % ["manual" if int(cfg["gear"]) == 1 else "automático", gtxt, int(650.0 + minf(rpm01, 1.15) * 1750.0)]
 	if rel_k > 0.0:
@@ -1842,63 +2089,176 @@ func update_hud():
 		s += "Neblina\n"
 	elif wet > 0.3:
 		s += "Pista molhada\n"
+	if sig_t > 0.3 and sig_ph < 0.25:
+		s += "Seta " + ("◀" if sig_dir > 0.0 else "▶") + "\n"
 	s += mission_msg
 	if gps != null:
 		s += "\nGPS: %s – %.1f km" % [gps["n"], Vector2(gps["x"] - pos.x, gps["z"] - pos.z).length() / 1000.0]
 	if near_obj != null:
 		if near_obj["t"] == "posto":
-			s += "\nAbastecendo… (pare no círculo verde)"
+			s += "\nAbastecendo e descansando… R$ %.2f/L (pare no círculo verde)" % fprice(near_obj)
 		else:
 			s += "\n" + ("Toque em ENTRAR" if touch else "Tecle E") + " · " + near_obj["n"]
 	hud.text = s
 
 func contract_logic(dt):
 	var d = contract["dest"]
+	ctime += dt
 	arrow_target = d
 	mission_msg = "Frete: %s (%d t) para %s (%s) · R$ %s\nChegue à Central de Cargas de %s e pare no círculo laranja." % [contract["cargo"], int(contract.get("ton", 0)), d["n"], d["c"], fmt(contract["pay"]), d["n"]]
+	var tl = contract["dl"] - ctime
+	mission_msg += "\nPrazo: %s%s" % ["ATRASADO " if tl < 0.0 else "", mmss(absf(tl))]
+	if int(contract.get("flag", 0)) == 1:
+		mission_msg += "\nCarga frágil: integridade %d%%" % int(cargo_hp)
+	elif int(contract.get("flag", 0)) == 2:
+		mission_msg += "\nCARGA PERIGOSA: máximo 70 km/h, evite batidas"
 	if near_obj != null and near_obj["t"] == "carga" and near_obj["city"] == d["n"] and absf(speed) < 1.5:
-		money += contract["pay"]
+		finish_contract()
 		contract = null
 		gps = null
-		load_mesh.visible = false
+		lm_vis(false)
 		ring.visible = true
 		save_game()
 		new_job()
 
 # ---------- salvar ----------
+func slot_path(n):
+	return "user://save_%d.cfg" % n
+
+func save_meta():
+	var mf = ConfigFile.new()
+	mf.set_value("m", "slot", slot)
+	mf.set_value("m", "cfg", cfg)
+	mf.save("user://meta.cfg")
+
 func save_game():
+	if own.has(cur):
+		own[cur]["dmg"] = dmg
 	var cf = ConfigFile.new()
 	cf.set_value("g", "money", money)
 	cf.set_value("g", "own", own)
 	cf.set_value("g", "cur", cur)
-	cf.set_value("g", "cfg", cfg)
-	cf.save("user://save.cfg")
+	cf.set_value("g", "rep", rep)
+	cf.set_value("g", "stats", stats)
+	cf.set_value("g", "ach", ach)
+	cf.set_value("g", "drivers", drivers)
+	cf.set_value("g", "own_tr", own_tr)
+	cf.set_value("g", "tr_cur", tr_cur)
+	cf.set_value("g", "fatigue", fatigue)
+	cf.set_value("g", "unix", Time.get_unix_time_from_system())
+	cf.save(slot_path(slot))
+	save_meta()
+
+func reset_state():
+	money = 600000.0
+	own = {"volvo750": {"paint": -1, "mo": 0, "fr": 0, "pn": 0}}
+	cur = "volvo750"
+	rep = 10.0
+	stats = {"km": 0.0, "deliv": 0, "fines": 0, "crashes": 0, "earned": 0.0, "vmax": 0.0, "time": 0.0, "ontime": 0, "clean": 0}
+	ach = {}
+	drivers = {}
+	own_tr = {"bau": true}
+	tr_cur = "bau"
+	dmg = 0.0
+	fatigue = 0.0
+	fuel = 1.0
+	contract = null
+	gps = null
 
 func load_game():
+	var mf = ConfigFile.new()
+	if mf.load("user://meta.cfg") == OK:
+		slot = clampi(int(mf.get_value("m", "slot", 1)), 1, 3)
+		var lc0 = mf.get_value("m", "cfg", cfg)
+		for k in lc0:
+			cfg[k] = lc0[k]
+	reset_state()
 	var cf = ConfigFile.new()
-	if cf.load("user://save.cfg") == OK:
-		money = cf.get_value("g", "money", money)
-		own = cf.get_value("g", "own", own)
-		cur = cf.get_value("g", "cur", cur)
+	var path = slot_path(slot)
+	var old = false
+	if not FileAccess.file_exists(path) and slot == 1 and FileAccess.file_exists("user://save.cfg"):
+		path = "user://save.cfg"
+		old = true
+	if cf.load(path) != OK:
+		return
+	money = cf.get_value("g", "money", money)
+	own = cf.get_value("g", "own", own)
+	cur = cf.get_value("g", "cur", cur)
+	rep = float(cf.get_value("g", "rep", rep))
+	var st = cf.get_value("g", "stats", stats)
+	for k in st:
+		stats[k] = st[k]
+	ach = cf.get_value("g", "ach", ach)
+	drivers = cf.get_value("g", "drivers", drivers)
+	own_tr = cf.get_value("g", "own_tr", own_tr)
+	tr_cur = cf.get_value("g", "tr_cur", tr_cur)
+	fatigue = float(cf.get_value("g", "fatigue", 0.0))
+	if old:
 		var lc = cf.get_value("g", "cfg", cfg)
 		for k in lc:
 			cfg[k] = lc[k]
-		if not own.has("volvo750"):
-			own["volvo750"] = {"paint": -1, "mo": 0, "fr": 0, "pn": 0}
-		var okc = false
-		for c in CAT:
-			if c[0] == cur:
-				okc = true
-		if not okc:
-			cur = "volvo750"
-		show_id = cur
+	if not own.has("volvo750"):
+		own["volvo750"] = {"paint": -1, "mo": 0, "fr": 0, "pn": 0}
+	var okc = false
+	for c in CAT:
+		if c[0] == cur and own.has(cur):
+			okc = true
+	if not okc:
+		cur = "volvo750"
+	dmg = float(own[cur].get("dmg", 0.0))
+	show_id = cur
+	var ux = float(cf.get_value("g", "unix", 0.0))
+	if ux > 0.0 and not drivers.is_empty():
+		var mins = minf(120.0, (Time.get_unix_time_from_system() - ux) / 60.0)
+		if mins >= 1.0:
+			var inc = fleet_income() * mins * 0.5
+			money += inc
+			stats["earned"] += inc
+			note("Seus motoristas renderam R$ %s enquanto você estava fora" % fmt(inc))
+
+func slot_summary(n):
+	var cf = ConfigFile.new()
+	if cf.load(slot_path(n)) != OK:
+		return "vazio"
+	var stt = cf.get_value("g", "stats", {})
+	return "R$ %s · rep. %d · %d entregas" % [fmt(cf.get_value("g", "money", 0.0)), int(cf.get_value("g", "rep", 10.0)), int(stt.get("deliv", 0))]
+
+func switch_slot(n):
+	save_game()
+	slot = n
+	save_meta()
+	load_game()
+	contract = null
+	gps = null
+	lm_vis(false)
+	ring.visible = true
+	new_job()
+	pos = Vector3(4, 0, 182)
+	h = PI
+	th = PI
+	speed = 0.0
+	ch = h
+	lobby_in = false
+	set_truck(cur)
+	apply_cfg()
+	lobby("home")
+
+func del_slot(n):
+	var d = DirAccess.open("user://")
+	if d:
+		d.remove("save_%d.cfg" % n)
+	lobby("profiles")
+
+func _notification(what):
+	if ready_done and (what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED):
+		save_game()
 
 # ---------- interface ----------
 func build_touch():
 	for c in touch_ui.get_children():
 		c.queue_free()
 	var vs = get_viewport().get_visible_rect().size
-	var b = vs.y * 0.2
+	var b = vs.y * 0.2 * clampf(float(cfg["bscale"]), 0.6, 1.6)
 	var g = b * 0.12
 	var yb = vs.y - b * 0.5 - g
 	var defs = [
@@ -1915,10 +2275,14 @@ func build_touch():
 		["MAR-", "gdn", b * 1.5 + g * 2.0, yb - b * 2.1, b, b * 0.7]]
 	te_btn = null
 	gear_btns = []
+	lr_btns = []
+	tb_list = []
+	var bp0 = cfg["bpos"]
 	for d in defs:
 		var tb = TouchScreenButton.new()
 		tb.action = d[1]
-		tb.position = Vector2(d[2], d[3])
+		var off = bp0.get(d[1], [0.0, 0.0])
+		tb.position = Vector2(d[2] + off[0], d[3] + off[1])
 		var rs = RectangleShape2D.new()
 		rs.size = Vector2(d[4], d[5])
 		tb.shape = rs
@@ -1941,10 +2305,36 @@ func build_touch():
 		tb.pressed.connect(func(): bg.color = Color(0.95, 0.7, 0.0, 0.75))
 		tb.released.connect(func(): bg.color = Color(0.05, 0.1, 0.15, 0.6))
 		touch_ui.add_child(tb)
+		tb_list.append([tb, d[1], Vector2(d[2], d[3]), Vector2(d[4], d[5])])
 		if d[1] == "enter":
 			te_btn = tb
 		elif d[1] == "gup" or d[1] == "gdn":
 			gear_btns.append(tb)
+		elif d[1] == "left" or d[1] == "right":
+			lr_btns.append(tb)
+	wheel_ctl = Control.new()
+	var wr = b * 1.15
+	wheel_ctl.size = Vector2(wr * 2.0, wr * 2.0)
+	wheel_ctl.position = Vector2(g + b * 0.1, vs.y - wr * 2.0 - g)
+	wheel_ctl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	wheel_ctl.draw.connect(draw_wheel)
+	touch_ui.add_child(wheel_ctl)
+
+func draw_wheel():
+	var r = wheel_ctl.size.x / 2.0
+	var c = Vector2(r, r)
+	wheel_ctl.draw_circle(c, r, Color(0.05, 0.1, 0.15, 0.35))
+	wheel_ctl.draw_arc(c, r - 6.0, 0.0, TAU, 48, Color(0.95, 0.7, 0.0, 0.85), 10.0)
+	for k in 3:
+		var a = wang + k * TAU / 3.0 - PI / 2.0
+		wheel_ctl.draw_line(c, c + Vector2(cos(a), sin(a)) * (r - 10.0), Color(0.95, 0.7, 0.0, 0.85), 8.0)
+	wheel_ctl.draw_circle(c, r * 0.18, Color(0.95, 0.7, 0.0, 0.9))
+
+func tilt_angle():
+	var ac = Input.get_accelerometer()
+	if absf(ac.x) < 0.5:
+		return 0.0
+	return atan2(ac.y * signf(ac.x), absf(ac.x))
 
 func build_ui():
 	var layer = CanvasLayer.new()
@@ -1961,7 +2351,14 @@ func build_ui():
 	hud.add_theme_color_override("font_outline_color", Color.BLACK)
 	hud.add_theme_constant_override("outline_size", 6)
 	root.add_child(hud)
+	var sbx = StyleBoxFlat.new()
+	sbx.bg_color = Color(0.04, 0.08, 0.12, 0.93)
+	sbx.set_corner_radius_all(14)
+	sbx.set_border_width_all(2)
+	sbx.border_color = Color(0.95, 0.7, 0.0)
+	sbx.set_content_margin_all(14.0)
 	lp = PanelContainer.new()
+	lp.add_theme_stylebox_override("panel", sbx)
 	lp.position = Vector2(14, 14)
 	root.add_child(lp)
 	var sc = ScrollContainer.new()
@@ -1986,6 +2383,7 @@ func build_ui():
 	set_btn.visible = false
 	root.add_child(set_btn)
 	set_pn = PanelContainer.new()
+	set_pn.add_theme_stylebox_override("panel", sbx)
 	set_pn.visible = false
 	root.add_child(set_pn)
 	var sc2 = ScrollContainer.new()
@@ -1994,6 +2392,27 @@ func build_ui():
 	set_box = VBoxContainer.new()
 	set_box.custom_minimum_size = Vector2(490, 0)
 	sc2.add_child(set_box)
+	note_lbl = Label.new()
+	note_lbl.custom_minimum_size = Vector2(900, 0)
+	note_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	note_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note_lbl.add_theme_font_size_override("font_size", 30)
+	note_lbl.add_theme_color_override("font_outline_color", Color.BLACK)
+	note_lbl.add_theme_constant_override("outline_size", 8)
+	note_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(note_lbl)
+	fat_ov = ColorRect.new()
+	fat_ov.color = Color(0, 0, 0, 0)
+	fat_ov.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(fat_ov)
+	fat_ov.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	edit_done = Button.new()
+	edit_done.text = "CONCLUIR EDIÇÃO"
+	edit_done.custom_minimum_size = Vector2(280, 56)
+	edit_done.pressed.connect(end_edit)
+	edit_done.visible = false
+	root.add_child(edit_done)
+	build_mirrors(root)
 	get_viewport().size_changed.connect(place_set)
 	place_set()
 
@@ -2008,6 +2427,7 @@ func bt(t, cb, par = null, dis = false):
 	var b = Button.new()
 	b.text = t
 	b.disabled = dis
+	b.custom_minimum_size = Vector2(0, 46)
 	b.pressed.connect(cb)
 	(par if par else lp_box).add_child(b)
 	return b
@@ -2023,12 +2443,16 @@ func lobby(tab):
 			cn = c[1]
 	var info = "R$ %s  ·  %s" % [fmt(money), cn]
 	if tab == "home":
-		lab("Simulador de Porto de Contêineres")
+		title_lab("SIMULADOR PORTO")
 		lab("Caminhoneiro no Brasil · Porto de Suape (PE)")
 		lab(info)
+		lab("Reputação %d · Perfil %d · %d entregas" % [int(rep), slot, int(stats["deliv"])])
 		bt("Continuar" if lobby_in else "Jogar", start_game)
 		bt("Garagem", func(): lobby("garage"))
 		bt("Loja de caminhões", func(): lobby("shop"))
+		bt("Carretas", func(): lobby("trailers"))
+		bt("Perfis", func(): lobby("profiles"))
+		bt("Estatísticas e conquistas", func(): lobby("stats"))
 		bt("Configurações", func(): lobby("cfg"))
 	elif tab == "shop":
 		lab("Loja de caminhões")
@@ -2044,6 +2468,7 @@ func lobby(tab):
 	elif tab == "garage":
 		lab("Garagem")
 		lab(info)
+		garage_extra()
 		for c in CAT:
 			if own.has(c[0]):
 				bt(("» " if c[0] == cur else "") + c[1], func(): use(c[0]))
@@ -2072,7 +2497,38 @@ func lobby(tab):
 		else:
 			lab("Escolha um frete. Fretes para outros países pagam 50% a mais.")
 			for o in offers:
-				bt("%s %d t → %s (%s) %.1f km · R$ %s" % [o["cargo"], int(o["ton"]), o["dest"]["n"], o["dest"]["c"], o["dist"] / 1000.0, fmt(o["pay"])], func(): take(o))
+				var rq = [0, 10, 25][o["flag"]]
+				var why = ""
+				if rep < rq:
+					why = " [requer reputação %d]" % rq
+				elif o["need"] != "" and o["need"] != tr_cur:
+					why = " [requer carreta %s]" % o["need"]
+				var tg = ["", " frágil", " PERIGOSA"][o["flag"]]
+				bt("%s %d t%s → %s %.1f km · R$ %s · prazo %s%s%s" % [o["cargo"], int(o["ton"]), tg, o["dest"]["n"], o["dist"] / 1000.0, fmt(o["pay"]), mmss(o["dl"]), " (apertado)" if o["tight"] else "", why], func(): take(o), null, why != "")
+		bt("Voltar", back)
+	elif tab == "stats":
+		lab("Estatísticas")
+		lab("Km rodados: %.1f · Entregas: %d (no prazo: %d)" % [stats["km"], int(stats["deliv"]), int(stats["ontime"])])
+		lab("Multas: %d · Batidas: %d · Velocidade máxima: %d km/h" % [int(stats["fines"]), int(stats["crashes"]), int(stats["vmax"])])
+		lab("Total ganho: R$ %s · Tempo de jogo: %d min · Reputação: %d" % [fmt(stats["earned"]), int(stats["time"] / 60.0), int(rep)])
+		lab("Conquistas")
+		for a in ACH:
+			lab(("[x] " if ach.has(a[0]) else "[  ] ") + a[1] + " – " + a[2])
+		bt("Voltar", back)
+	elif tab == "trailers":
+		lab("Carretas (cargas líquidas exigem tanque; areia e grãos exigem caçamba)")
+		for t in TRL:
+			if own_tr.has(t[0]):
+				bt(("» " if tr_cur == t[0] else "") + t[1], func(): set_trailer(t[0]))
+			else:
+				bt("Comprar %s – R$ %s" % [t[1], fmt(t[2])], func(): buy_trailer(t), null, money < t[2])
+		bt("Voltar", back)
+	elif tab == "profiles":
+		lab("Perfis de jogo (cada um com seu dinheiro, caminhões e reputação)")
+		for n in range(1, 4):
+			bt(("» " if n == slot else "") + "Perfil %d – %s" % [n, slot_summary(n)], func(): switch_slot(n))
+			if n != slot and FileAccess.file_exists(slot_path(n)):
+				bt("Apagar perfil %d" % n, func(): del_slot(n))
 		bt("Voltar", back)
 	else:
 		lab("Configurações")
@@ -2104,6 +2560,9 @@ func back():
 
 func set_cfg(k, v):
 	cfg[k] = v
+	if k == "lowp":
+		set_truck(cur)
+		tree_cell = Vector2(1e9, 1e9)
 	apply_cfg()
 	save_game()
 	if set_open:
@@ -2118,10 +2577,10 @@ func bump(k, d, lo, hi):
 	lobby("cfg")
 
 func apply_cfg():
-	var q = int(cfg["q"])
+	var q = qlv()
 	sun.shadow_enabled = q > 0
 	sun.directional_shadow_max_distance = 120.0 if q == 1 else 220.0
-	cam.far = [500.0, 900.0, 1500.0][q]
+	cam.far = 380.0 if int(cfg["lowp"]) == 1 else [500.0, 900.0, 1500.0][q]
 	get_viewport().msaa_3d = Viewport.MSAA_4X if q == 2 else Viewport.MSAA_DISABLED
 	mini.visible = int(cfg["mini"]) == 1
 	var fx = q == 2 and RenderingServer.get_rendering_device() != null
@@ -2136,15 +2595,20 @@ func apply_cfg():
 		rel_lv = rl
 		apply_relief()
 	ter_cell = Vector2(1e9, 1e9)
-	var ra = 250 if q == 0 else 450
+	var ra = 150 if int(cfg["lowp"]) == 1 else (250 if q == 0 else 450)
 	if rain_fx != null and rain_fx.amount != ra:
 		rain_fx.amount = ra
+	if touch and touch_ui != null:
+		build_touch()
+	tilt0 = tilt_angle()
 
 func take(o):
 	contract = o
+	ctime = 0.0
+	cargo_hp = 100.0
 	gps = o["dest"]
 	load_mesh.material_override = mat(CC[randi() % CC.size()])
-	load_mesh.visible = true
+	lm_vis(true)
 	load_mesh.position = Vector3(0, 3.05, -6.3)
 	ring.visible = false
 	start_game()
@@ -2153,7 +2617,8 @@ func cancel_contract():
 	contract = null
 	gps = null
 	money = maxf(0.0, money - 5000.0)
-	load_mesh.visible = false
+	rep = maxf(0.0, rep - 3.0)
+	lm_vis(false)
 	ring.visible = true
 	new_job()
 	lobby("cargo")
@@ -2171,13 +2636,20 @@ func buy(c):
 	if money >= c[2] and not own.has(c[0]):
 		money -= c[2]
 		own[c[0]] = {"paint": -1, "mo": 0, "fr": 0, "pn": 0}
+		if own.has(cur):
+			own[cur]["dmg"] = dmg
 		cur = c[0]
+		dmg = 0.0
 		save_game()
 		set_truck(c[0])
 	lobby("shop")
 
 func use(id):
+	if own.has(cur):
+		own[cur]["dmg"] = dmg
 	cur = id
+	dmg = float(own[id].get("dmg", 0.0))
+	drivers.erase(id)
 	set_truck(id)
 	save_game()
 	lobby("garage")
@@ -2341,7 +2813,7 @@ func ter_update():
 	if Vector2(cx, cz) == ter_cell:
 		return
 	ter_cell = Vector2(cx, cz)
-	var rad = [2, 3, 4][clampi(int(cfg["q"]), 0, 2)]
+	var rad = [2, 3, 4][qlv()]
 	var need = {}
 	for i in range(-rad, rad + 1):
 		for j in range(-rad, rad + 1):
@@ -2439,6 +2911,8 @@ func apply_relief():
 			q["ring"].position.y = ter_y(q["x"], q["z"])
 	for g in hwy_nodes:
 		g.position.y = ter_y(g.position.x, g.position.z)
+	for c in cps:
+		c["node"].position.y = ter_y(c["p"].x, c["p"].y)
 	tree_cell = Vector2(1e9, 1e9)
 	posts_cell = Vector2(1e9, 1e9)
 	ter_update()
@@ -2525,8 +2999,693 @@ func gameplay_opts(par):
 	lab("Carga atual: %d t" % int(load_t()) if int(cfg["wload"]) == 1 else "Peso da carga desligado.", par)
 	opt_row(par, "Relevo (ladeiras e serras)", ["Desligado", "Suave", "Forte"], "rel")
 	opt_row(par, "Clima", ["Automático", "Limpo", "Chuva", "Neblina"], "wx")
+	opt_row(par, "Retrovisores (pesado em celular fraco)", ["Desligados", "Ligados"], "mirr")
+	opt_row(par, "Modo de baixo desempenho (celular fraco)", ["Desligado", "Ligado"], "lowp")
+	if touch:
+		opt_row(par, "Controle de direção no celular", ["Botões", "Volante virtual", "Inclinação"], "ctl")
+		if int(cfg["ctl"]) == 2:
+			opt_row(par, "Inverter direção da inclinação", ["Não", "Sim"], "tiltinv")
+			bt("Calibrar inclinação (segure o celular reto e toque)", func(): tilt0 = tilt_angle(), par)
+		lab("Tamanho dos botões: %d%%" % int(float(cfg["bscale"]) * 100.0), par)
+		var hb = HBoxContainer.new()
+		par.add_child(hb)
+		bt("−", func(): bump_b(-0.1), hb)
+		bt("+", func(): bump_b(0.1), hb)
+		bt("Editar posição dos botões (arraste na tela)", start_edit, par)
+		bt("Restaurar posição dos botões", func(): reset_bpos(), par)
 
 func place_set():
 	var vs = get_viewport().get_visible_rect().size
 	set_btn.position = Vector2((vs.x - 250.0) / 2.0, 8.0)
 	set_pn.position = Vector2((vs.x - 540.0) / 2.0, maxf(8.0, (vs.y - 620.0) / 2.0))
+	note_lbl.position = Vector2((vs.x - 900.0) / 2.0, 96.0)
+	edit_done.position = Vector2((vs.x - 280.0) / 2.0, 20.0)
+	mir_tr_l.position = Vector2(vs.x / 2.0 - 360.0, 150.0)
+	mir_tr_r.position = Vector2(vs.x / 2.0 + 132.0, 150.0)
+
+# ---------- dano, multas, cansaço ----------
+func note(t):
+	note_txt = t
+	note_t = 6.0
+
+func mmss(t):
+	var sec = int(maxf(0.0, t))
+	return "%d:%02d" % [int(sec / 60.0), sec % 60]
+
+func fine(v, why):
+	money = maxf(0.0, money - v)
+	stats["fines"] += 1
+	stats["clean"] = 0
+	rep = maxf(0.0, rep - 1.0)
+	note("MULTA R$ %s – %s" % [fmt(v), why])
+
+func on_crash(v0, car):
+	var d = clampf(v0 * 0.9, 0.5, 40.0)
+	dmg = minf(100.0, dmg + d)
+	money = maxf(0.0, money - 300.0)
+	stats["crashes"] += 1
+	if contract != null:
+		var fl = int(contract.get("flag", 0))
+		if fl == 1:
+			cargo_hp = maxf(0.0, cargo_hp - d * 1.6)
+		elif fl == 2 and v0 > 9.0:
+			fine(8000.0, "vazamento de carga perigosa")
+			rep = maxf(0.0, rep - 3.0)
+	if car:
+		fine(3000.0, "batida em veículo de passeio")
+		rep = maxf(0.0, rep - 2.0)
+	else:
+		note("Batida! Dano do caminhão: %d%%" % int(dmg))
+	if dmg >= 100.0:
+		tow()
+
+func tow():
+	note("Caminhão destruído! O guincho levou você ao porto (R$ 20.000).")
+	money = maxf(0.0, money - 20000.0)
+	dmg = 50.0
+	pos = Vector3(4, 0, 182)
+	h = PI
+	th = PI
+	speed = 0.0
+	ch = h
+
+func limit_kmh(x, z):
+	var lim = 90.0
+	if absf(x) < 235.0 and z < 195.0:
+		return 30.0
+	for c in cities:
+		if Vector2(x - c["x"], z - c["z"]).length() < c["R"]:
+			lim = 50.0
+			break
+	if contract != null and int(contract.get("flag", 0)) == 2:
+		lim = minf(lim, 70.0)
+	return lim
+
+func update_misc(dt):
+	note_t = maxf(0.0, note_t - dt)
+	if note_lbl != null:
+		note_lbl.text = note_txt if note_t > 0.0 else ""
+	if fat_ov != null:
+		var a = 0.0
+		if started:
+			a = clampf((fatigue - 0.6) * 1.3, 0.0, 0.6) * (0.7 + 0.3 * sin(clock_t * 2.0))
+		fat_ov.color = Color(0, 0, 0, a)
+	if smoke_fx != null:
+		var on = dmg > 35.0
+		if smoke_fx.emitting != on:
+			smoke_fx.emitting = on
+	amb = move_toward(amb, 1.0 if limit_kmh(pos.x, pos.z) < 60.0 else 0.0, dt * 0.5)
+	update_fleet(dt)
+	ach_t -= dt
+	if ach_t <= 0.0:
+		ach_t = 2.0
+		check_ach()
+
+func update_driving(dt):
+	stats["time"] += dt
+	stats["km"] += absf(speed) * dt / 1000.0
+	stats["vmax"] = maxf(stats["vmax"], absf(speed) * 3.6)
+	police_cd = maxf(0.0, police_cd - dt)
+	if absf(speed) > 3.0:
+		fatigue = minf(1.0, fatigue + dt / 900.0)
+	elif near_obj != null and near_obj["t"] == "posto" and absf(speed) < 1.5:
+		fatigue = maxf(0.0, fatigue - dt * 0.05)
+	if fatigue > 0.6 and fat_prev <= 0.6:
+		note("Você está cansado. Pare em um posto para descansar.")
+	if fatigue > 0.85 and fat_prev <= 0.85:
+		note("PERIGO: sono ao volante! Pare agora.")
+	fat_prev = fatigue
+	drowsy_t = maxf(0.0, drowsy_t - dt)
+	if fatigue > 0.75:
+		drowsy_wait -= dt
+		if drowsy_wait <= 0.0:
+			drowsy_t = 0.7
+			drowsy_dir = [-1.0, 1.0][randi() % 2]
+			drowsy_wait = randf_range(4.0, 9.0) * (1.4 - fatigue)
+	if absf(steer) > 0.12:
+		sig_t = minf(sig_t + dt, 2.0)
+		sig_dir = signf(steer)
+	else:
+		sig_t = maxf(0.0, sig_t - dt * 0.5)
+	if sig_t > 0.3:
+		sig_ph += dt
+		if sig_ph >= 0.45:
+			sig_ph = 0.0
+			tick_t = 0.03
+	if prev_spd > 3.0 and speed <= 0.6:
+		hiss = 0.7
+	if Input.is_action_just_pressed("hand"):
+		hiss = 0.4
+	prev_spd = speed
+	check_police()
+	update_cps(dt)
+	update_lights(dt)
+	autosave_t += dt
+	if autosave_t >= 30.0:
+		autosave_t = 0.0
+		save_game()
+
+func check_police():
+	if police_cd > 0.0:
+		return
+	var kmh = absf(speed) * 3.6
+	var lim = limit_kmh(pos.x, pos.z)
+	if kmh < lim * 1.12 + 3.0:
+		return
+	for v in traffic:
+		if v["kind"] != 8:
+			continue
+		var g = v["g"]
+		if g.visible and absf(g.position.x - pos.x) < 40.0 and absf(g.position.z - pos.z) < 40.0:
+			fine(600.0 + (kmh - lim) * 45.0, "excesso de velocidade (%d km/h, limite %d)" % [int(kmh), int(lim)])
+			police_cd = 25.0
+			return
+
+func fprice(o):
+	var base = 6.0
+	if o["city"] != "":
+		for c in cities:
+			if c["n"] == o["city"]:
+				var f = 1.0
+				if CO.has(c["c"]):
+					f = CO[c["c"]][0]
+				base = 4.2 + hsh(c["x"], c["z"]) * 2.0 + f * 0.7
+	else:
+		base = 6.8 + hsh(o["x"], o["z"]) * 1.4
+	return base
+
+# ---------- entrega, reputação, conquistas ----------
+func finish_contract():
+	var c = contract
+	var late = maxf(0.0, ctime - c["dl"])
+	var pf = 1.0
+	var msg = ""
+	if late > 0.0:
+		pf = 1.0 - minf(0.5, late / c["dl"])
+		rep -= 3.0
+		msg = "atraso: pagamento -%d%%" % int((1.0 - pf) * 100.0)
+	else:
+		var left = (c["dl"] - ctime) / c["dl"]
+		pf = 1.15 + 0.1 * clampf(left, 0.0, 1.0)
+		rep += 3.0
+		stats["ontime"] += 1
+		msg = "no prazo: bônus +%d%%" % int((pf - 1.0) * 100.0)
+	var fl = int(c.get("flag", 0))
+	if fl == 1:
+		pf *= clampf(cargo_hp / 100.0, 0.3, 1.0)
+		if cargo_hp >= 90.0:
+			unlock("fragile")
+		if cargo_hp < 60.0:
+			rep -= 2.0
+	elif fl == 2:
+		unlock("hazard")
+		rep += 2.0
+	var got = c["pay"] * pf
+	money += got
+	stats["deliv"] += 1
+	stats["earned"] += got
+	stats["clean"] += 1
+	rep = clampf(rep, 0.0, 100.0)
+	cargo_hp = 100.0
+	note("Entrega concluída: R$ %s (%s)" % [fmt(got), msg])
+
+func unlock(id):
+	if ach.has(id):
+		return
+	ach[id] = true
+	for a in ACH:
+		if a[0] == id:
+			note("Conquista desbloqueada: " + a[1])
+
+func check_ach():
+	var ok = false
+	for a in ACH:
+		if ach.has(a[0]):
+			continue
+		ok = false
+		match a[0]:
+			"first":
+				ok = stats["deliv"] >= 1
+			"d10":
+				ok = stats["deliv"] >= 10
+			"d50":
+				ok = stats["deliv"] >= 50
+			"km100":
+				ok = stats["km"] >= 100.0
+			"km1000":
+				ok = stats["km"] >= 1000.0
+			"clean5":
+				ok = stats["clean"] >= 5
+			"rich":
+				ok = money >= 1000000.0
+			"fleet":
+				ok = own.size() >= 3
+			"rep50":
+				ok = rep >= 50.0
+			"driver":
+				ok = drivers.size() >= 1
+		if ok:
+			unlock(a[0])
+			save_game()
+
+# ---------- garagem: conserto e motoristas ----------
+func truck_val(id):
+	for c in CAT:
+		if c[0] == id:
+			return maxf(float(c[2]), 300000.0)
+	return 300000.0
+
+func fleet_income():
+	var t = 0.0
+	for id in drivers:
+		t += truck_val(id) * 0.01
+	return t
+
+func update_fleet(dt):
+	if drivers.is_empty():
+		return
+	drv_t += dt
+	if drv_t >= 30.0:
+		var inc = fleet_income() * drv_t / 60.0
+		drv_t = 0.0
+		money += inc
+		stats["earned"] += inc
+		note("Motoristas contratados renderam R$ %s" % fmt(inc))
+
+func garage_extra():
+	var cost = dmg * 1800.0
+	if dmg > 0.5:
+		bt("Consertar caminhão (dano %d%%) – R$ %s" % [int(dmg), fmt(cost)], repair, null, money < cost)
+	else:
+		lab("Caminhão em perfeito estado.")
+	lab("Motoristas contratados (renda automática)")
+	for c in CAT:
+		if own.has(c[0]) and c[0] != cur:
+			var val = truck_val(c[0])
+			if drivers.has(c[0]):
+				bt("%s: ativo (R$ %s/min) – Demitir" % [c[1], fmt(val * 0.01)], func(): fire(c[0]))
+			else:
+				bt("Contratar motorista p/ %s – R$ %s" % [c[1], fmt(val * 0.25)], func(): hire(c[0]), null, money < val * 0.25)
+
+func repair():
+	var cost = dmg * 1800.0
+	if money >= cost:
+		money -= cost
+		dmg = 0.0
+		own[cur]["dmg"] = 0.0
+		save_game()
+	lobby("garage")
+
+func hire(id):
+	var cost = truck_val(id) * 0.25
+	if money >= cost and not drivers.has(id):
+		money -= cost
+		drivers[id] = true
+		save_game()
+	lobby("garage")
+
+func fire(id):
+	drivers.erase(id)
+	lobby("garage")
+
+func build_smoke():
+	smoke_fx = CPUParticles3D.new()
+	smoke_fx.amount = 40
+	smoke_fx.lifetime = 1.6
+	smoke_fx.local_coords = false
+	smoke_fx.direction = Vector3(0, 1, 0)
+	smoke_fx.spread = 18.0
+	smoke_fx.gravity = Vector3(0, 1.5, 0)
+	smoke_fx.initial_velocity_min = 1.0
+	smoke_fx.initial_velocity_max = 2.5
+	smoke_fx.scale_amount_min = 0.6
+	smoke_fx.scale_amount_max = 1.6
+	var sm = SphereMesh.new()
+	sm.radius = 0.35
+	sm.height = 0.7
+	sm.radial_segments = 6
+	sm.rings = 3
+	smoke_fx.mesh = sm
+	var mt = StandardMaterial3D.new()
+	mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mt.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mt.albedo_color = Color(0.15, 0.15, 0.15, 0.55)
+	smoke_fx.material_override = mt
+	smoke_fx.position = Vector3(0, 2.6, 3.4)
+	smoke_fx.emitting = false
+	truck.add_child(smoke_fx)
+
+# ---------- pedágios, balanças e radares ----------
+func city_r_at(x, z):
+	for c in cities:
+		if absf(c["x"] - x) < 1.0 and absf(c["z"] - z) < 1.0:
+			return c["R"]
+	return 0.0
+
+func build_checkpoints():
+	cps = []
+	for r in roads:
+		var a = Vector2(r[0], r[1])
+		var b = Vector2(r[2], r[3])
+		var L = a.distance_to(b)
+		var dir = (b - a) / L
+		var ra = city_r_at(a.x, a.y)
+		var rb = city_r_at(b.x, b.y)
+		if ra > 0.0 and L > ra * 0.8 + 400.0:
+			add_cp("radar", a + dir * (ra * 0.8), dir)
+		if rb > 0.0 and L > rb * 0.8 + 400.0:
+			add_cp("radar", b - dir * (rb * 0.8), dir)
+		if L > 9000.0:
+			var k = 1
+			while k * 9000.0 < L - 1500.0:
+				var sp = k * 9000.0 - 1500.0 + hsh(float(k), L) * 1000.0
+				if sp > ra + 700.0 and sp < L - rb - 700.0:
+					add_cp("toll", a + dir * sp, dir)
+				k += 1
+		if L > 14000.0:
+			var sw = L * 0.4 + 350.0
+			if sw > ra + 900.0 and sw < L - rb - 900.0:
+				add_cp("weigh", a + dir * sw, dir)
+
+func add_cp(t, p, dir):
+	var n = Node3D.new()
+	add_child(n)
+	n.position = Vector3(p.x, ter_y(p.x, p.y), p.y)
+	n.rotation.y = atan2(dir.x, dir.y)
+	var price = 0.0
+	var arms = []
+	if t == "radar":
+		box(n, Vector3(0.3, 6.0, 0.3), 0x555555, Vector3(8.5, 3.0, 0))
+		box(n, Vector3(1.2, 0.8, 0.8), 0x222222, Vector3(8.5, 6.2, 0))
+		sign3(n, "RADAR", Vector3(8.5, 7.4, 0), 0.0, 1.0, true, Color(1, 0.9, 0.2))
+	else:
+		box(n, Vector3(0.9, 6.0, 0.9), 0xdddddd, Vector3(-8.5, 3.0, 0))
+		box(n, Vector3(0.9, 6.0, 0.9), 0xdddddd, Vector3(8.5, 3.0, 0))
+		box(n, Vector3(18.0, 0.9, 1.2), 0x1f5fa8 if t == "toll" else 0x2f7d4f, Vector3(0, 6.2, 0))
+		box(n, Vector3(2.2, 3.0, 4.0), 0xcfd8dc, Vector3(11.0, 1.5, 3.0))
+		var txt = "BALANÇA – PARE"
+		if t == "toll":
+			price = roundf(12.0 + hsh(p.x, p.y) * 38.0)
+			txt = "PEDÁGIO R$ %d – PARE" % int(price)
+		sign3(n, txt, Vector3(0, 7.6, 0), 0.0, 1.4, true, Color(1, 1, 1))
+		for sd in [-1.0, 1.0]:
+			var pv = Node3D.new()
+			pv.position = Vector3(sd * 7.0, 1.1, 0)
+			n.add_child(pv)
+			box(pv, Vector3(7.0, 0.25, 0.25), 0xd62020, Vector3(-sd * 3.5, 0, 0))
+			arms.append([pv, sd])
+	cps.append({"t": t, "p": p, "dir": dir, "node": n, "price": price, "open": 0.0, "prev": 0.0, "arms": arms, "cd": 0.0})
+
+func update_cps(dt):
+	for c in cps:
+		var dx = pos.x - c["p"].x
+		var dz = pos.z - c["p"].y
+		if absf(dx) > 80.0 or absf(dz) > 80.0:
+			c["prev"] = 0.0
+			continue
+		c["cd"] = maxf(0.0, c["cd"] - dt)
+		c["open"] = maxf(0.0, c["open"] - dt)
+		var along = dx * c["dir"].x + dz * c["dir"].y
+		var lat = absf(-dx * c["dir"].y + dz * c["dir"].x)
+		for ar in c["arms"]:
+			ar[0].rotation.z = -ar[1] * 1.3 * clampf(c["open"], 0.0, 1.0)
+		var prev = c["prev"]
+		c["prev"] = along
+		if lat > 9.0 or c["cd"] > 0.0:
+			continue
+		var kmh = absf(speed) * 3.6
+		if c["t"] == "radar":
+			if prev * along < 0.0:
+				c["cd"] = 6.0
+				var lim = limit_kmh(pos.x, pos.z)
+				if kmh > lim + 7.0:
+					fine(500.0 + (kmh - lim) * 60.0, "radar: %d km/h, limite %d" % [int(kmh), int(lim)])
+		elif absf(along) < 14.0 and absf(speed) < 2.0 and c["open"] <= 0.0:
+			c["cd"] = 12.0
+			c["open"] = 8.0
+			if c["t"] == "toll":
+				money = maxf(0.0, money - c["price"])
+				note("Pedágio pago: R$ %d" % int(c["price"]))
+			else:
+				var tot = 16.0 + load_t()
+				if tot > 40.0:
+					fine(4000.0, "excesso de peso na balança (%d t)" % int(tot))
+				else:
+					note("Pesagem OK: %d t" % int(tot))
+		elif prev * along < 0.0 and c["open"] <= 0.0:
+			c["cd"] = 10.0
+			fine(2000.0, "passou direto no " + ("pedágio" if c["t"] == "toll" else "posto de pesagem"))
+
+# ---------- carretas ----------
+func lm_vis(v):
+	load_mesh.visible = v and tr_cur == "bau"
+
+func set_trailer(t):
+	tr_cur = t
+	trl_tank.visible = t == "tanque"
+	trl_dump.visible = t == "cacamba"
+	if t != "bau":
+		load_mesh.visible = false
+
+func buy_trailer(t):
+	if money >= t[2] and not own_tr.has(t[0]):
+		money -= t[2]
+		own_tr[t[0]] = true
+		set_trailer(t[0])
+		save_game()
+	lobby("trailers")
+
+# ---------- semáforos e pedestres ----------
+func emat(col):
+	var m = StandardMaterial3D.new()
+	m.albedo_color = col
+	m.emission_enabled = true
+	m.emission = col
+	m.emission_energy_multiplier = 1.6
+	return m
+
+func build_lights_pool():
+	light_mats = [emat(Color(0.1, 0.9, 0.3)), emat(Color(1.0, 0.75, 0.1)), emat(Color(1.0, 0.15, 0.1))]
+	for k in 12:
+		var n = Node3D.new()
+		add_child(n)
+		box(n, Vector3(0.35, 6.4, 0.35), 0x333333, Vector3(0, 3.2, 0))
+		box(n, Vector3(1.3, 0.9, 1.3), 0x111111, Vector3(0, 6.5, 0))
+		var ls = []
+		for sp in [[0.0, 0.7], [0.0, -0.7], [0.7, 0.0], [-0.7, 0.0]]:
+			var lm = MeshInstance3D.new()
+			var bm = BoxMesh.new()
+			bm.size = Vector3(0.5, 0.5, 0.5)
+			lm.mesh = bm
+			lm.position = Vector3(sp[0], 6.5, sp[1])
+			lm.material_override = light_mats[0]
+			n.add_child(lm)
+			ls.append(lm)
+		n.visible = false
+		lights.append({"n": n, "ls": ls, "cx": 0.0, "cz": 0.0, "st": [-1, -1], "act": false, "ins": false})
+		for ax in [0, 1]:
+			var pn = Node3D.new()
+			add_child(pn)
+			box(pn, Vector3(0.5, 1.0, 0.35), CC[randi() % CC.size()], Vector3(0, 1.1, 0))
+			box(pn, Vector3(0.28, 0.28, 0.28), 0xf0c8a0, Vector3(0, 1.75, 0))
+			pn.visible = false
+			peds.append({"n": pn, "li": k, "ax": ax, "u": -16.0, "dir": 1.0})
+
+func light_state(axis, t):
+	var ph = fposmod(t, 20.0)
+	if axis == 0:
+		if ph < 8.0:
+			return 0
+		if ph < 10.0:
+			return 1
+		return 2
+	if ph < 10.0:
+		return 2
+	if ph < 18.0:
+		return 0
+	return 1
+
+func refresh_lights():
+	var cx = roundi(pos.x / 64.0)
+	var cz = roundi(pos.z / 64.0)
+	if Vector2(cx, cz) == light_cell:
+		return
+	light_cell = Vector2(cx, cz)
+	var city = null
+	for c in cities:
+		if Vector2(pos.x - c["x"], pos.z - c["z"]).length() < c["R"] - 20.0:
+			city = c
+	var maxl = 6 if int(cfg.get("lowp", 0)) == 1 else 12
+	var cand = []
+	if city != null:
+		var i0 = roundi((pos.x - city["x"]) / 64.0)
+		var j0 = roundi((pos.z - city["z"]) / 64.0)
+		for i in range(i0 - 3, i0 + 4):
+			for j in range(j0 - 3, j0 + 4):
+				var ix = city["x"] + i * 64.0
+				var iz = city["z"] + j * 64.0
+				var dc = Vector2(ix - city["x"], iz - city["z"]).length()
+				if dc > 40.0 and dc < city["R"] - 40.0:
+					cand.append(Vector2(ix, iz))
+		var me = Vector2(pos.x, pos.z)
+		cand.sort_custom(func(a, b): return a.distance_to(me) < b.distance_to(me))
+	for k in lights.size():
+		var L = lights[k]
+		if k < cand.size() and k < maxl:
+			L["act"] = true
+			L["cx"] = cand[k].x
+			L["cz"] = cand[k].y
+			L["n"].position = Vector3(cand[k].x + 11.0, 0, cand[k].y + 11.0)
+			L["n"].visible = true
+			L["st"] = [-1, -1]
+			L["ins"] = false
+		else:
+			L["act"] = false
+			L["n"].visible = false
+
+func update_lights(dt):
+	refresh_lights()
+	viol_cd = maxf(0.0, viol_cd - dt)
+	ped_cd = maxf(0.0, ped_cd - dt)
+	var axis = 0 if absf(cos(h)) > absf(sin(h)) else 1
+	var s0 = light_state(0, clock_t)
+	var s1 = light_state(1, clock_t)
+	for L in lights:
+		if not L["act"]:
+			continue
+		if L["st"][0] != s0 or L["st"][1] != s1:
+			L["st"] = [s0, s1]
+			L["ls"][0].material_override = light_mats[s0]
+			L["ls"][1].material_override = light_mats[s0]
+			L["ls"][2].material_override = light_mats[s1]
+			L["ls"][3].material_override = light_mats[s1]
+		var inside = absf(pos.x - L["cx"]) < 7.0 and absf(pos.z - L["cz"]) < 7.0
+		if inside and not L["ins"] and absf(speed) > 3.0 and viol_cd <= 0.0:
+			if light_state(axis, clock_t) == 2:
+				fine(1500.0, "avançou o sinal vermelho")
+				viol_cd = 8.0
+		L["ins"] = inside
+	update_peds(dt)
+
+func update_peds(dt):
+	for p in peds:
+		var L = lights[p["li"]]
+		if not L["act"]:
+			p["n"].visible = false
+			continue
+		p["n"].visible = true
+		if light_state(p["ax"], clock_t) == 2:
+			p["u"] += p["dir"] * 1.4 * dt
+			if p["u"] > 16.0:
+				p["u"] = 16.0
+				p["dir"] = -1.0
+			elif p["u"] < -16.0:
+				p["u"] = -16.0
+				p["dir"] = 1.0
+		var pp = Vector3(L["cx"], 0.0, L["cz"])
+		if p["ax"] == 0:
+			pp += Vector3(p["u"], 0, 10.0)
+		else:
+			pp += Vector3(10.0, 0, p["u"])
+		p["n"].position = pp
+		if ped_cd <= 0.0 and absf(speed) > 1.0 and Vector2(pp.x - pos.x, pp.z - pos.z).length() < 2.4:
+			ped_cd = 6.0
+			p["u"] = -16.0
+			p["dir"] = 1.0
+			fine(20000.0, "pedestre atingido!")
+			rep = maxf(0.0, rep - 8.0)
+			speed *= 0.3
+
+# ---------- controles, desempenho, retrovisores ----------
+func qlv():
+	return 0 if int(cfg["lowp"]) == 1 else int(cfg["q"])
+
+func title_lab(t):
+	var l = Label.new()
+	l.text = t
+	l.add_theme_font_size_override("font_size", 40)
+	l.add_theme_color_override("font_color", Color(0.95, 0.7, 0.0))
+	lp_box.add_child(l)
+
+func bump_b(d):
+	cfg["bscale"] = snappedf(clampf(float(cfg["bscale"]) + d, 0.6, 1.6), 0.1)
+	apply_cfg()
+	save_game()
+	if set_open:
+		set_panel()
+	else:
+		lobby("cfg")
+
+func reset_bpos():
+	cfg["bpos"] = {}
+	apply_cfg()
+	save_game()
+	if set_open:
+		set_panel()
+	else:
+		lobby("cfg")
+
+func start_edit():
+	if not touch:
+		return
+	if not started:
+		note("Abra a edição durante o jogo (botão CONFIGURAÇÕES).")
+		return
+	close_set()
+	edit_mode = true
+	edit_drag = null
+
+func end_edit():
+	edit_mode = false
+	save_game()
+
+func build_mirrors(root):
+	for side in [0, 1]:
+		var vp = SubViewport.new()
+		vp.size = Vector2i(256, 128)
+		vp.msaa_3d = Viewport.MSAA_DISABLED
+		vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		add_child(vp)
+		var mc = Camera3D.new()
+		mc.fov = 60.0
+		mc.far = 400.0
+		vp.add_child(mc)
+		mc.current = true
+		var fr = ColorRect.new()
+		fr.color = Color(0.05, 0.08, 0.1, 0.9)
+		fr.size = Vector2(228, 114)
+		fr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		fr.visible = false
+		root.add_child(fr)
+		var trc = TextureRect.new()
+		trc.texture = vp.get_texture()
+		trc.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		trc.stretch_mode = TextureRect.STRETCH_SCALE
+		trc.flip_h = true
+		trc.size = Vector2(220, 106)
+		trc.position = Vector2(4, 4)
+		trc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		fr.add_child(trc)
+		if side == 0:
+			mir_vp_l = vp
+			mir_cam_l = mc
+			mir_tr_l = fr
+		else:
+			mir_vp_r = vp
+			mir_cam_r = mc
+			mir_tr_r = fr
+
+func update_mirrors():
+	var on = int(cfg["mirr"]) == 1 and int(cfg["lowp"]) == 0 and started and not map_open and not set_open and not edit_mode
+	if mir_tr_l.visible != on:
+		mir_tr_l.visible = on
+		mir_tr_r.visible = on
+		var md = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
+		mir_vp_l.render_target_update_mode = md
+		mir_vp_r.render_target_update_mode = md
+	if not on:
+		return
+	mir_cam_l.global_position = truck.to_global(Vector3(1.5, 3.2, 2.4))
+	mir_cam_l.look_at(truck.to_global(Vector3(7.0, 3.0, -20.0)))
+	mir_cam_r.global_position = truck.to_global(Vector3(-1.5, 3.2, 2.4))
+	mir_cam_r.look_at(truck.to_global(Vector3(-7.0, 3.0, -20.0)))
