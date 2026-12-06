@@ -12,6 +12,9 @@ const CITYDEF = [["Recife", "Brasil", 40, 5, 6], ["João Pessoa", "Brasil", 115,
 const DEAL = ["Recife", "Fortaleza", "Salvador", "Brasília", "Rio de Janeiro", "São Paulo"]
 const SHOPN = ["Supermercado", "Padaria", "Farmácia", "Borracharia", "Oficina Mecânica", "Restaurante", "Autopeças", "Banco", "Hotel", "Churrascaria", "Loja de Pneus", "Lanchonete"]
 const CARGO = ["Eletrônicos", "Alimentos", "Peças de motor", "Bebidas", "Móveis", "Medicamentos", "Café", "Roupas", "Vidros", "Combustível", "Produtos químicos", "Areia", "Grãos"]
+const CTABS = ["Direção", "Mundo", "Gráficos", "Controles", "Som e tela"]
+const STABS = ["Geral", "Economia", "Segurança", "Conquistas"]
+const REPN = ["Iniciante", "Conhecido", "Confiável", "Respeitado", "Lendário"]
 const FRAG = ["Eletrônicos", "Medicamentos", "Vidros", "Móveis"]
 const HAZ = ["Combustível", "Produtos químicos"]
 const NEEDT = {"Combustível": "tanque", "Produtos químicos": "tanque", "Areia": "cacamba", "Grãos": "cacamba"}
@@ -181,6 +184,8 @@ var set_btn
 var set_pn
 var set_box
 var gear_btns = []
+var cfg_tab = 0
+var stats_tab = 0
 var dmg = 0.0
 var maxe = 28.0
 var fatigue = 0.0
@@ -2508,12 +2513,8 @@ func lobby(tab):
 		bt("Voltar", back)
 	elif tab == "stats":
 		lab("Estatísticas")
-		lab("Km rodados: %.1f · Entregas: %d (no prazo: %d)" % [stats["km"], int(stats["deliv"]), int(stats["ontime"])])
-		lab("Multas: %d · Batidas: %d · Velocidade máxima: %d km/h" % [int(stats["fines"]), int(stats["crashes"]), int(stats["vmax"])])
-		lab("Total ganho: R$ %s · Tempo de jogo: %d min · Reputação: %d" % [fmt(stats["earned"]), int(stats["time"] / 60.0), int(rep)])
-		lab("Conquistas")
-		for a in ACH:
-			lab(("[x] " if ach.has(a[0]) else "[  ] ") + a[1] + " – " + a[2])
+		tabs_row(lp_box, STABS, stats_tab, false)
+		stats_page(lp_box)
 		bt("Voltar", back)
 	elif tab == "trailers":
 		lab("Carretas (cargas líquidas exigem tanque; areia e grãos exigem caçamba)")
@@ -2532,25 +2533,7 @@ func lobby(tab):
 		bt("Voltar", back)
 	else:
 		lab("Configurações")
-		gameplay_opts(lp_box)
-		lab("Qualidade gráfica")
-		var hq = HBoxContainer.new()
-		lp_box.add_child(hq)
-		for q in 3:
-			bt(["Baixa", "Média", "Alta"][q] + (" ✓" if cfg["q"] == q else ""), func(): set_cfg("q", q), hq)
-		lab("Volume: %d" % int(cfg["vol"]))
-		var hv = HBoxContainer.new()
-		lp_box.add_child(hv)
-		bt("−", func(): bump("vol", -10.0, 0.0, 100.0), hv)
-		bt("+", func(): bump("vol", 10.0, 0.0, 100.0), hv)
-		lab("Sensibilidade da câmera: %.1f" % cfg["sens"])
-		var hs = HBoxContainer.new()
-		lp_box.add_child(hs)
-		bt("−", func(): bump("sens", -0.1, 0.3, 3.0), hs)
-		bt("+", func(): bump("sens", 0.1, 0.3, 3.0), hs)
-		bt("Velocímetro: " + ("mph" if cfg["mph"] == 1 else "km/h"), func(): set_cfg("mph", 1 - cfg["mph"]))
-		bt("Minimapa: " + ("ligado" if cfg["mini"] == 1 else "desligado"), func(): set_cfg("mini", 1 - cfg["mini"]))
-		bt("Faróis automáticos à noite: " + ("sim" if cfg["lights"] == 1 else "não"), func(): set_cfg("lights", 1 - cfg["lights"]))
+		settings_page(lp_box)
 		bt("Sair do jogo", func(): get_tree().quit())
 		bt("Voltar", back)
 
@@ -2574,7 +2557,13 @@ func bump(k, d, lo, hi):
 	cfg[k] = snappedf(clampf(cfg[k] + d, lo, hi), 0.1)
 	apply_cfg()
 	save_game()
-	lobby("cfg")
+	refresh_cfg()
+
+func refresh_cfg():
+	if set_open:
+		set_panel()
+	else:
+		lobby("cfg")
 
 func apply_cfg():
 	var q = qlv()
@@ -2980,8 +2969,8 @@ func close_set():
 func set_panel():
 	for c in set_box.get_children():
 		c.queue_free()
-	lab("Configurações de direção", set_box)
-	gameplay_opts(set_box)
+	lab("Configurações", set_box)
+	settings_page(set_box)
 	bt("Fechar", close_set, set_box)
 
 func opt_row(par, title, items, key):
@@ -2991,28 +2980,96 @@ func opt_row(par, title, items, key):
 	for i in items.size():
 		bt(items[i] + (" ✓" if int(cfg[key]) == i else ""), func(): set_cfg(key, i), hb)
 
-func gameplay_opts(par):
-	opt_row(par, "Câmbio", ["Automático", "Manual"], "gear")
-	if int(cfg["gear"]) == 1:
-		lab("Subir marcha: tecla X ou PgUp (botão MAR+). Descer marcha: Z ou PgDn (botão MAR-).", par)
-	opt_row(par, "Peso da carga (afeta frenagem, subidas e curvas)", ["Desligado", "Ligado"], "wload")
-	lab("Carga atual: %d t" % int(load_t()) if int(cfg["wload"]) == 1 else "Peso da carga desligado.", par)
-	opt_row(par, "Relevo (ladeiras e serras)", ["Desligado", "Suave", "Forte"], "rel")
-	opt_row(par, "Clima", ["Automático", "Limpo", "Chuva", "Neblina"], "wx")
-	opt_row(par, "Retrovisores (pesado em celular fraco)", ["Desligados", "Ligados"], "mirr")
-	opt_row(par, "Modo de baixo desempenho (celular fraco)", ["Desligado", "Ligado"], "lowp")
-	if touch:
-		opt_row(par, "Controle de direção no celular", ["Botões", "Volante virtual", "Inclinação"], "ctl")
-		if int(cfg["ctl"]) == 2:
-			opt_row(par, "Inverter direção da inclinação", ["Não", "Sim"], "tiltinv")
-			bt("Calibrar inclinação (segure o celular reto e toque)", func(): tilt0 = tilt_angle(), par)
-		lab("Tamanho dos botões: %d%%" % int(float(cfg["bscale"]) * 100.0), par)
-		var hb = HBoxContainer.new()
-		par.add_child(hb)
-		bt("−", func(): bump_b(-0.1), hb)
-		bt("+", func(): bump_b(0.1), hb)
-		bt("Editar posição dos botões (arraste na tela)", start_edit, par)
-		bt("Restaurar posição dos botões", func(): reset_bpos(), par)
+func tabs_row(par, names, cur_i, is_cfg):
+	var g = GridContainer.new()
+	g.columns = 3
+	par.add_child(g)
+	for i in names.size():
+		bt(("» " if i == cur_i else "") + names[i], func(): set_tab(is_cfg, i), g)
+
+func set_tab(is_cfg, i):
+	if is_cfg:
+		cfg_tab = i
+		refresh_cfg()
+	else:
+		stats_tab = i
+		lobby("stats")
+
+func settings_page(par):
+	tabs_row(par, CTABS, cfg_tab, true)
+	if cfg_tab == 0:
+		lab("DIREÇÃO E CARGA", par)
+		opt_row(par, "Câmbio", ["Automático", "Manual"], "gear")
+		if int(cfg["gear"]) == 1:
+			lab("Subir marcha: X ou PgUp (botão MAR+). Descer: Z ou PgDn (botão MAR-).", par)
+		opt_row(par, "Peso da carga (afeta frenagem, subidas e curvas)", ["Desligado", "Ligado"], "wload")
+		lab("Carga atual: %d t" % int(load_t()) if int(cfg["wload"]) == 1 else "Peso da carga desligado.", par)
+	elif cfg_tab == 1:
+		lab("MUNDO", par)
+		opt_row(par, "Relevo (ladeiras e serras)", ["Desligado", "Suave", "Forte"], "rel")
+		opt_row(par, "Clima", ["Automático", "Limpo", "Chuva", "Neblina"], "wx")
+	elif cfg_tab == 2:
+		lab("GRÁFICOS E DESEMPENHO", par)
+		opt_row(par, "Qualidade gráfica", ["Baixa", "Média", "Alta"], "q")
+		opt_row(par, "Modo de baixo desempenho (celular fraco)", ["Desligado", "Ligado"], "lowp")
+		opt_row(par, "Retrovisores (pesado em celular fraco)", ["Desligados", "Ligados"], "mirr")
+		opt_row(par, "Minimapa", ["Desligado", "Ligado"], "mini")
+		opt_row(par, "Faróis automáticos à noite", ["Não", "Sim"], "lights")
+	elif cfg_tab == 3:
+		lab("CONTROLES", par)
+		if touch:
+			opt_row(par, "Direção no celular", ["Botões", "Volante virtual", "Inclinação"], "ctl")
+			if int(cfg["ctl"]) == 2:
+				opt_row(par, "Inverter direção da inclinação", ["Não", "Sim"], "tiltinv")
+				bt("Calibrar inclinação (segure o celular reto e toque)", func(): tilt0 = tilt_angle(), par)
+			lab("Tamanho dos botões: %d%%" % int(float(cfg["bscale"]) * 100.0), par)
+			var hb = HBoxContainer.new()
+			par.add_child(hb)
+			bt("−", func(): bump_b(-0.1), hb)
+			bt("+", func(): bump_b(0.1), hb)
+			bt("Editar posição dos botões (arraste na tela)", start_edit, par)
+			bt("Restaurar posição dos botões", func(): reset_bpos(), par)
+		else:
+			lab("Teclado: W/S acelerar e frear (ré), A/D direção, Espaço freio de mão, X/Z marchas, C câmera, H buzina, M mapa, E entrar, ESC configurações.", par)
+	else:
+		lab("SOM E TELA", par)
+		lab("Volume: %d" % int(cfg["vol"]), par)
+		var hv = HBoxContainer.new()
+		par.add_child(hv)
+		bt("−", func(): bump("vol", -10.0, 0.0, 100.0), hv)
+		bt("+", func(): bump("vol", 10.0, 0.0, 100.0), hv)
+		lab("Sensibilidade da câmera: %.1f" % cfg["sens"], par)
+		var hs = HBoxContainer.new()
+		par.add_child(hs)
+		bt("−", func(): bump("sens", -0.1, 0.3, 3.0), hs)
+		bt("+", func(): bump("sens", 0.1, 0.3, 3.0), hs)
+		opt_row(par, "Velocímetro", ["km/h", "mph"], "mph")
+
+func rep_name():
+	return REPN[clampi(int(rep / 20.0), 0, 4)]
+
+func stats_page(par):
+	if stats_tab == 0:
+		lab("Km rodados: %.1f" % stats["km"], par)
+		lab("Tempo de jogo: %d min" % int(stats["time"] / 60.0), par)
+		lab("Velocidade máxima: %d km/h" % int(stats["vmax"]), par)
+		lab("Perfil %d · caminhão atual: %s" % [slot, cur], par)
+	elif stats_tab == 1:
+		lab("Dinheiro: R$ %s" % fmt(money), par)
+		lab("Total ganho: R$ %s" % fmt(stats["earned"]), par)
+		var dv = int(stats["deliv"])
+		lab("Entregas: %d (no prazo: %d%%)" % [dv, int(100.0 * float(stats["ontime"]) / maxf(1.0, float(dv)))], par)
+		lab("Reputação: %d – %s" % [int(rep), rep_name()], par)
+		lab("Caminhões na garagem: %d · motoristas contratados: %d (R$ %s/min)" % [own.size(), drivers.size(), fmt(fleet_income())], par)
+	elif stats_tab == 2:
+		lab("Multas: %d" % int(stats["fines"]), par)
+		lab("Batidas: %d" % int(stats["crashes"]), par)
+		lab("Entregas seguidas sem multa: %d" % int(stats["clean"]), par)
+		lab("Dano do caminhão: %d%% · cansaço: %d%%" % [int(dmg), int(fatigue * 100.0)], par)
+	else:
+		lab("Desbloqueadas: %d de %d" % [ach.size(), ACH.size()], par)
+		for a in ACH:
+			lab(("[x] " if ach.has(a[0]) else "[  ] ") + a[1] + " – " + a[2], par)
 
 func place_set():
 	var vs = get_viewport().get_visible_rect().size
