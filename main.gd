@@ -754,8 +754,8 @@ func drive(dt):
 	var sf = 1.0 / (1.0 + 0.25 * lm / 30.0)
 	var grip = 1.0 - 0.45 * wet
 	var top = maxf(1.0, maxs * GT[gear])
-	var rr = clampf(speed / top, 0.0, 1.3)
-	rpm01 = lerpf(rpm01, maxf(rr, 0.12 + (0.1 if up else 0.0)), minf(1.0, dt * 8.0))
+	var rpr = clampf(speed / top, 0.0, 1.3)
+	rpm01 = lerpf(rpm01, maxf(rpr, 0.12 + (0.1 if up else 0.0)), minf(1.0, dt * 8.0))
 	var gs = grade / sqrt(1.0 + grade * grade)
 	var a = 0.0
 	var hold = false
@@ -773,7 +773,7 @@ func drive(dt):
 	elif absf(speed) < 0.4:
 		hold = true
 	else:
-		a = -signf(speed) * minf(absf(speed) / dt, 0.8 + 2.0 * minf(rr, 1.0))
+		a = -signf(speed) * minf(absf(speed) / dt, 0.8 + 2.0 * minf(rpr, 1.0))
 	if speed > top:
 		a -= minf((speed - top) * 1.6, 5.0)
 	if fuel <= 0.0 and a > 0.0:
