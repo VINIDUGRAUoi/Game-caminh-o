@@ -15,6 +15,7 @@ const CARGO = ["Eletrônicos", "Alimentos", "Peças de motor", "Bebidas", "Móve
 const CTABS = ["Direção", "Mundo", "Gráficos", "Controles", "Som e tela"]
 const STABS = ["Geral", "Economia", "Segurança", "Conquistas"]
 const REPN = ["Iniciante", "Conhecido", "Confiável", "Respeitado", "Lendário"]
+const SK = [["adr", "ADR (cargas perigosas)", "Libera cargas perigosas. Cada nível: +10% no pagamento delas."], ["frag", "Carga frágil", "Libera cargas frágeis. Cada nível: +10% no pagamento e -20% de dano à carga."], ["long", "Longa distância", "Cada nível: +8% em fretes acima de 20 km."], ["jit", "Entrega no prazo", "Cada nível: +10% em fretes com prazo apertado."], ["eco", "Direção econômica", "Cada nível: -8% no consumo de combustível."]]
 const FRAG = ["Eletrônicos", "Medicamentos", "Vidros", "Móveis"]
 const HAZ = ["Combustível", "Produtos químicos"]
 const NEEDT = {"Combustível": "tanque", "Produtos químicos": "tanque", "Areia": "cacamba", "Grãos": "cacamba"}
@@ -185,6 +186,10 @@ var set_pn
 var set_box
 var gear_btns = []
 var cfg_tab = 0
+var cruise = 0.0
+var dash
+var xp = 0.0
+var skills = {"adr": 0, "frag": 0, "long": 0, "jit": 0, "eco": 0}
 var stats_tab = 0
 var dmg = 0.0
 var maxe = 28.0
@@ -298,7 +303,7 @@ func _ready():
 	randomize()
 	touch = DisplayServer.is_touchscreen_available()
 	cfg["q"] = 0 if touch else 2
-	var keys = {"acc": [KEY_W, KEY_UP], "brk": [KEY_S, KEY_DOWN], "left": [KEY_A, KEY_LEFT], "right": [KEY_D, KEY_RIGHT], "hand": [KEY_SPACE], "cam": [KEY_C], "reset": [KEY_R], "enter": [KEY_E], "horn": [KEY_H], "map": [KEY_M], "gup": [KEY_X, KEY_PAGEUP], "gdn": [KEY_Z, KEY_PAGEDOWN]}
+	var keys = {"acc": [KEY_W, KEY_UP], "brk": [KEY_S, KEY_DOWN], "left": [KEY_A, KEY_LEFT], "right": [KEY_D, KEY_RIGHT], "hand": [KEY_SPACE], "cam": [KEY_C], "reset": [KEY_R], "enter": [KEY_E], "horn": [KEY_H], "map": [KEY_M], "gup": [KEY_X, KEY_PAGEUP], "gdn": [KEY_Z, KEY_PAGEDOWN], "cruise": [KEY_V]}
 	for a in keys:
 		InputMap.add_action(a)
 		for k in keys[a]:
@@ -876,6 +881,17 @@ func drive(dt):
 	var l = 1.0 if Input.is_action_pressed("left") else 0.0
 	var r = 1.0 if Input.is_action_pressed("right") else 0.0
 	maxe = maxs * (1.0 - 0.3 * dmg / 100.0)
+	var thr_k = 1.0
+	if Input.is_action_just_pressed("cruise"):
+		cruise = 0.0 if cruise > 0.0 else (speed if speed > 8.0 else 0.0)
+	if cruise > 0.0:
+		if dn or Input.is_action_pressed("hand") or speed < 5.0:
+			cruise = 0.0
+		elif up:
+			cruise = minf(maxe, cruise + 1.5 * dt)
+		else:
+			up = speed < cruise
+			thr_k = clampf((cruise - speed) / 3.0, 0.0, 1.0)
 	if int(cfg["gear"]) == 1:
 		if Input.is_action_just_pressed("gup"):
 			gear = mini(6, gear + 1)
@@ -902,7 +918,7 @@ func drive(dt):
 			var lug = 1.0
 			if gear > 1 and rq < 0.18:
 				lug = 0.3 + rq * 3.9
-			a = minf(5.5 * GM[gear] * acc * (1.0 - 0.4 * dmg / 100.0) / mf * (1.0 - rq * rq * rq) * lug, 8.3 * grip)
+			a = minf(5.5 * GM[gear] * acc * (1.0 - 0.4 * dmg / 100.0) / mf * (1.0 - rq * rq * rq) * lug, 8.3 * grip) * thr_k
 	elif dn:
 		a = -14.0 * brk * (1.0 - 0.35 * dmg / 100.0) * grip / bf if speed > 0.5 else -4.0
 	elif absf(speed) < 0.4:
@@ -919,7 +935,7 @@ func drive(dt):
 	if Input.is_action_pressed("hand"):
 		a = -signf(speed) * minf(absf(speed) / dt, 16.0 * grip / bf)
 	speed = clampf(speed + a * dt, -6.0, maxe * 1.12)
-	fuel = maxf(0.0, fuel - absf(speed) * dt * (1.0 + 0.6 * lm / 30.0 + 3.0 * maxf(0.0, grade)) / 60000.0)
+	fuel = maxf(0.0, fuel - absf(speed) * dt * (1.0 + 0.6 * lm / 30.0 + 3.0 * maxf(0.0, grade)) * (1.0 - 0.08 * skills["eco"]) / 60000.0)
 	var si = l - r
 	if touch and int(cfg["ctl"]) > 0:
 		si = steer_in
@@ -1134,6 +1150,9 @@ func _process(dt):
 		rain_fx.emitting = rn_on
 	rain_mat.albedo_color = Color(0.75, 0.82, 0.9, 0.1 + 0.3 * rain)
 	set_btn.visible = started and not map_open and not set_open and not edit_mode
+	dash.visible = started and not map_open and not set_open and not edit_mode
+	if dash.visible:
+		dash.queue_redraw()
 	if edit_done != null:
 		edit_done.visible = edit_mode
 	if touch:
@@ -2048,6 +2067,14 @@ func gen_offers(org):
 		var tight = randf() < 0.35
 		var pay = (5000.0 + dist * 8.0) * (1.5 if d["c"] != org["c"] else 1.0) * (0.8 + ton / 50.0)
 		pay *= (1.0 + rep / 200.0) * (1.35 if tight else 1.0) * (1.0 if flag == 0 else (1.25 if flag == 1 else 1.6))
+		if dist > 20000.0:
+			pay *= 1.0 + 0.08 * skills["long"]
+		if tight:
+			pay *= 1.0 + 0.1 * skills["jit"]
+		if flag == 1:
+			pay *= 1.0 + 0.1 * skills["frag"]
+		elif flag == 2:
+			pay *= 1.0 + 0.1 * skills["adr"]
 		var dl = dist / 16.0 * (0.85 if tight else 1.3) + 90.0
 		offers.append({"dest": d, "cargo": cg, "pay": pay, "dist": dist, "ton": ton, "flag": flag, "tight": tight, "dl": dl, "need": NEEDT.get(cg, "")})
 
@@ -2074,15 +2101,11 @@ func find_near():
 func update_hud():
 	var hh = int(tod)
 	var mm = int((tod - hh) * 60.0)
-	var u = 2.237 if int(cfg["mph"]) == 1 else 3.6
-	var s = "R$ %s    %d %s    Comb. %d%%    %02d:%02d\n" % [fmt(money), int(absf(speed) * u), "mph" if int(cfg["mph"]) == 1 else "km/h", int(fuel * 100.0), hh, mm]
+	var s = "R$ %s · %02d:%02d" % [fmt(money), hh, mm] + "\n"
 	if fuel <= 0.0:
 		s += "SEM COMBUSTÍVEL! Procure um posto.\n"
 	elif fuel < 0.15:
 		s += "Combustível baixo!\n"
-	s += "Limite %d km/h · Dano %d%% · Cansaço %d%% · Rep. %d\n" % [int(limit_kmh(pos.x, pos.z)), int(dmg), int(fatigue * 100.0), int(rep)]
-	var gtxt = "R" if speed < -0.3 else str(gear)
-	s += "Câmbio %s · Marcha %s · %d rpm\n" % ["manual" if int(cfg["gear"]) == 1 else "automático", gtxt, int(650.0 + minf(rpm01, 1.15) * 1750.0)]
 	if rel_k > 0.0:
 		s += "Altitude %d m · Inclinação %s%d%%\n" % [int(pos.y), "+" if grade >= 0.0 else "", int(grade * 100.0)]
 	var lm = load_t()
@@ -2094,8 +2117,6 @@ func update_hud():
 		s += "Neblina\n"
 	elif wet > 0.3:
 		s += "Pista molhada\n"
-	if sig_t > 0.3 and sig_ph < 0.25:
-		s += "Seta " + ("◀" if sig_dir > 0.0 else "▶") + "\n"
 	s += mission_msg
 	if gps != null:
 		s += "\nGPS: %s – %.1f km" % [gps["n"], Vector2(gps["x"] - pos.x, gps["z"] - pos.z).length() / 1000.0]
@@ -2150,6 +2171,8 @@ func save_game():
 	cf.set_value("g", "own_tr", own_tr)
 	cf.set_value("g", "tr_cur", tr_cur)
 	cf.set_value("g", "fatigue", fatigue)
+	cf.set_value("g", "xp", xp)
+	cf.set_value("g", "skills", skills)
 	cf.set_value("g", "unix", Time.get_unix_time_from_system())
 	cf.save(slot_path(slot))
 	save_meta()
@@ -2167,6 +2190,9 @@ func reset_state():
 	dmg = 0.0
 	fatigue = 0.0
 	fuel = 1.0
+	xp = 0.0
+	cruise = 0.0
+	skills = {"adr": 0, "frag": 0, "long": 0, "jit": 0, "eco": 0}
 	contract = null
 	gps = null
 
@@ -2198,6 +2224,10 @@ func load_game():
 	own_tr = cf.get_value("g", "own_tr", own_tr)
 	tr_cur = cf.get_value("g", "tr_cur", tr_cur)
 	fatigue = float(cf.get_value("g", "fatigue", 0.0))
+	xp = float(cf.get_value("g", "xp", 0.0))
+	var sk0 = cf.get_value("g", "skills", skills)
+	for k in sk0:
+		skills[k] = sk0[k]
 	if old:
 		var lc = cf.get_value("g", "cfg", cfg)
 		for k in lc:
@@ -2277,7 +2307,8 @@ func build_touch():
 		["MAPA", "map", vs.x - b * 2.5 - g * 3.0, yb - b * 1.1, b, b * 0.7],
 		["ENTRAR", "enter", b * 1.0 + g, yb - b * 1.1, b * 1.6, b * 0.7],
 		["MAR+", "gup", b * 0.5 + g, yb - b * 2.1, b, b * 0.7],
-		["MAR-", "gdn", b * 1.5 + g * 2.0, yb - b * 2.1, b, b * 0.7]]
+		["MAR-", "gdn", b * 1.5 + g * 2.0, yb - b * 2.1, b, b * 0.7],
+		["CC", "cruise", vs.x - b * 0.5 - g, yb - b * 2.1, b, b * 0.7]]
 	te_btn = null
 	gear_btns = []
 	lr_btns = []
@@ -2397,6 +2428,13 @@ func build_ui():
 	set_box = VBoxContainer.new()
 	set_box.custom_minimum_size = Vector2(490, 0)
 	sc2.add_child(set_box)
+	dash = Control.new()
+	dash.custom_minimum_size = Vector2(340, 150)
+	dash.size = Vector2(340, 150)
+	dash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dash.draw.connect(draw_dash)
+	dash.visible = false
+	root.add_child(dash)
 	note_lbl = Label.new()
 	note_lbl.custom_minimum_size = Vector2(900, 0)
 	note_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -2451,10 +2489,11 @@ func lobby(tab):
 		title_lab("SIMULADOR PORTO")
 		lab("Caminhoneiro no Brasil · Porto de Suape (PE)")
 		lab(info)
-		lab("Reputação %d · Perfil %d · %d entregas" % [int(rep), slot, int(stats["deliv"])])
+		lab("Nível %d · Reputação %d · Perfil %d · %d entregas" % [level(), int(rep), slot, int(stats["deliv"])])
 		bt("Continuar" if lobby_in else "Jogar", start_game)
 		bt("Garagem", func(): lobby("garage"))
 		bt("Loja de caminhões", func(): lobby("shop"))
+		bt("Habilidades e nível", func(): lobby("skills"))
 		bt("Carretas", func(): lobby("trailers"))
 		bt("Perfis", func(): lobby("profiles"))
 		bt("Estatísticas e conquistas", func(): lobby("stats"))
@@ -2502,10 +2541,11 @@ func lobby(tab):
 		else:
 			lab("Escolha um frete. Fretes para outros países pagam 50% a mais.")
 			for o in offers:
-				var rq = [0, 10, 25][o["flag"]]
 				var why = ""
-				if rep < rq:
-					why = " [requer reputação %d]" % rq
+				if o["flag"] == 1 and skills["frag"] < 1:
+					why = " [requer habilidade Carga frágil]"
+				elif o["flag"] == 2 and skills["adr"] < 1:
+					why = " [requer habilidade ADR]"
 				elif o["need"] != "" and o["need"] != tr_cur:
 					why = " [requer carreta %s]" % o["need"]
 				var tg = ["", " frágil", " PERIGOSA"][o["flag"]]
@@ -2515,6 +2555,13 @@ func lobby(tab):
 		lab("Estatísticas")
 		tabs_row(lp_box, STABS, stats_tab, false)
 		stats_page(lp_box)
+		bt("Voltar", back)
+	elif tab == "skills":
+		lab("Nível %d · XP %d (próximo nível: %d) · pontos livres: %d" % [level(), int(xp), int(120.0 * level() * level()), skill_pts()])
+		for k in SK:
+			var lv = int(skills[k[0]])
+			bt("%s – nível %d/3%s" % [k[1], lv, "  [+1 ponto]" if lv < 3 else " (máx.)"], func(): buy_skill(k[0]), null, skill_pts() < 1 or lv >= 3)
+			lab(k[2])
 		bt("Voltar", back)
 	elif tab == "trailers":
 		lab("Carretas (cargas líquidas exigem tanque; areia e grãos exigem caçamba)")
@@ -3030,7 +3077,7 @@ func settings_page(par):
 			bt("Editar posição dos botões (arraste na tela)", start_edit, par)
 			bt("Restaurar posição dos botões", func(): reset_bpos(), par)
 		else:
-			lab("Teclado: W/S acelerar e frear (ré), A/D direção, Espaço freio de mão, X/Z marchas, C câmera, H buzina, M mapa, E entrar, ESC configurações.", par)
+			lab("Teclado: W/S acelerar e frear (ré), A/D direção, Espaço freio de mão, X/Z marchas, V piloto automático (cruise), C câmera, H buzina, M mapa, E entrar, ESC configurações.", par)
 	else:
 		lab("SOM E TELA", par)
 		lab("Volume: %d" % int(cfg["vol"]), par)
@@ -3059,7 +3106,7 @@ func stats_page(par):
 		lab("Total ganho: R$ %s" % fmt(stats["earned"]), par)
 		var dv = int(stats["deliv"])
 		lab("Entregas: %d (no prazo: %d%%)" % [dv, int(100.0 * float(stats["ontime"]) / maxf(1.0, float(dv)))], par)
-		lab("Reputação: %d – %s" % [int(rep), rep_name()], par)
+		lab("Nível %d (XP %d) · Reputação: %d – %s" % [level(), int(xp), int(rep), rep_name()], par)
 		lab("Caminhões na garagem: %d · motoristas contratados: %d (R$ %s/min)" % [own.size(), drivers.size(), fmt(fleet_income())], par)
 	elif stats_tab == 2:
 		lab("Multas: %d" % int(stats["fines"]), par)
@@ -3076,6 +3123,7 @@ func place_set():
 	set_btn.position = Vector2((vs.x - 250.0) / 2.0, 8.0)
 	set_pn.position = Vector2((vs.x - 540.0) / 2.0, maxf(8.0, (vs.y - 620.0) / 2.0))
 	note_lbl.position = Vector2((vs.x - 900.0) / 2.0, 96.0)
+	dash.position = Vector2((vs.x - 340.0) / 2.0, vs.y - 156.0)
 	edit_done.position = Vector2((vs.x - 280.0) / 2.0, 20.0)
 	mir_tr_l.position = Vector2(vs.x / 2.0 - 360.0, 150.0)
 	mir_tr_r.position = Vector2(vs.x / 2.0 + 132.0, 150.0)
@@ -3104,7 +3152,7 @@ func on_crash(v0, car):
 	if contract != null:
 		var fl = int(contract.get("flag", 0))
 		if fl == 1:
-			cargo_hp = maxf(0.0, cargo_hp - d * 1.6)
+			cargo_hp = maxf(0.0, cargo_hp - d * 1.6 * (1.0 - 0.2 * skills["frag"]))
 		elif fl == 2 and v0 > 9.0:
 			fine(8000.0, "vazamento de carga perigosa")
 			rep = maxf(0.0, rep - 3.0)
@@ -3120,6 +3168,7 @@ func tow():
 	note("Caminhão destruído! O guincho levou você ao porto (R$ 20.000).")
 	money = maxf(0.0, money - 20000.0)
 	dmg = 50.0
+	cruise = 0.0
 	pos = Vector3(4, 0, 182)
 	h = PI
 	th = PI
@@ -3264,7 +3313,10 @@ func finish_contract():
 	stats["clean"] += 1
 	rep = clampf(rep, 0.0, 100.0)
 	cargo_hp = 100.0
-	note("Entrega concluída: R$ %s (%s)" % [fmt(got), msg])
+	var l0 = level()
+	var gx = int(c["dist"] / 1000.0 * 10.0) + (60 if late <= 0.0 else 0) + [0, 40, 80][fl]
+	xp += gx
+	note("Entrega concluída: R$ %s (%s) · +%d XP%s" % [fmt(got), msg, gx, " · NÍVEL %d! Ganhou 1 ponto de habilidade" % level() if level() > l0 else ""])
 
 func unlock(id):
 	if ach.has(id):
@@ -3434,7 +3486,7 @@ func add_cp(t, p, dir):
 	if t == "radar":
 		box(n, Vector3(0.3, 6.0, 0.3), 0x555555, Vector3(8.5, 3.0, 0))
 		box(n, Vector3(1.2, 0.8, 0.8), 0x222222, Vector3(8.5, 6.2, 0))
-		sign3(n, "RADAR", Vector3(8.5, 7.4, 0), 0.0, 1.0, true, Color(1, 0.9, 0.2))
+		sign3(n, "RADAR 50 km/h", Vector3(8.5, 7.4, 0), 0.0, 1.0, true, Color(1, 0.9, 0.2))
 	else:
 		box(n, Vector3(0.9, 6.0, 0.9), 0xdddddd, Vector3(-8.5, 3.0, 0))
 		box(n, Vector3(0.9, 6.0, 0.9), 0xdddddd, Vector3(8.5, 3.0, 0))
@@ -3746,3 +3798,67 @@ func update_mirrors():
 	mir_cam_l.look_at(truck.to_global(Vector3(7.0, 3.0, -20.0)))
 	mir_cam_r.global_position = truck.to_global(Vector3(-1.5, 3.2, 2.4))
 	mir_cam_r.look_at(truck.to_global(Vector3(-7.0, 3.0, -20.0)))
+
+# ---------- nível e habilidades ----------
+func level():
+	return 1 + int(sqrt(xp / 120.0))
+
+func skill_pts():
+	var used = 0
+	for k in skills:
+		used += int(skills[k])
+	return level() - 1 - used
+
+func buy_skill(id):
+	if skill_pts() > 0 and int(skills[id]) < 3:
+		skills[id] = int(skills[id]) + 1
+		save_game()
+	lobby("skills")
+
+# ---------- painel de instrumentos ----------
+func dial(c, r, frac, ticks, col):
+	dash.draw_circle(c, r, Color(0.02, 0.03, 0.05, 0.9))
+	dash.draw_arc(c, r - 3.0, deg_to_rad(135.0), deg_to_rad(405.0), 48, Color(0.5, 0.55, 0.6), 2.0)
+	for i in range(ticks + 1):
+		var a = deg_to_rad(135.0 + 270.0 * float(i) / float(ticks))
+		var d = Vector2(cos(a), sin(a))
+		dash.draw_line(c + d * (r - 11.0), c + d * (r - 3.0), Color(0.9, 0.9, 0.9), 2.0)
+	var an = deg_to_rad(135.0 + 270.0 * clampf(frac, 0.0, 1.0))
+	dash.draw_line(c, c + Vector2(cos(an), sin(an)) * (r - 9.0), col, 3.0)
+	dash.draw_circle(c, 4.0, col)
+
+func dash_bar(y, label, frac, col):
+	var f = ThemeDB.fallback_font
+	dash.draw_string(f, Vector2(214, y + 7), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(0.8, 0.85, 0.9))
+	dash.draw_rect(Rect2(246, y, 70, 7), Color(0.15, 0.17, 0.2), true)
+	dash.draw_rect(Rect2(246, y, 70.0 * clampf(frac, 0.0, 1.0), 7), col, true)
+
+func draw_dash():
+	var f = ThemeDB.fallback_font
+	var mph = int(cfg["mph"]) == 1
+	var uk = 0.621371 if mph else 1.0
+	var kmh = absf(speed) * 3.6
+	dash.draw_rect(Rect2(0, 12, 340, 138), Color(0.03, 0.05, 0.08, 0.6), true)
+	dial(Vector2(78, 78), 62.0, kmh / 140.0, 14, Color(1.0, 0.35, 0.1))
+	dash.draw_string(f, Vector2(18, 112), "%d" % int(kmh * uk), HORIZONTAL_ALIGNMENT_CENTER, 120, 26, Color.WHITE)
+	dash.draw_string(f, Vector2(18, 128), "mph" if mph else "km/h", HORIZONTAL_ALIGNMENT_CENTER, 120, 12, Color(0.7, 0.75, 0.8))
+	var rc = Color(0.95, 0.7, 0.0) if rpm01 < 1.0 else Color(1.0, 0.15, 0.1)
+	dial(Vector2(262, 96), 46.0, rpm01 / 1.15, 12, rc)
+	dash.draw_string(f, Vector2(214, 130), "rpm x100", HORIZONTAL_ALIGNMENT_CENTER, 96, 10, Color(0.7, 0.75, 0.8))
+	var gtxt = "R" if speed < -0.3 else str(gear)
+	dash.draw_string(f, Vector2(140, 52), gtxt, HORIZONTAL_ALIGNMENT_CENTER, 74, 34, Color(0.95, 0.7, 0.0))
+	dash.draw_string(f, Vector2(140, 66), "AUTO" if int(cfg["gear"]) == 0 else "MANUAL", HORIZONTAL_ALIGNMENT_CENTER, 74, 10, Color(0.7, 0.75, 0.8))
+	dash.draw_circle(Vector2(177, 100), 24.0, Color(0.85, 0.1, 0.1))
+	dash.draw_circle(Vector2(177, 100), 19.0, Color.WHITE)
+	dash.draw_string(f, Vector2(147, 107), "%d" % int(limit_kmh(pos.x, pos.z) * uk), HORIZONTAL_ALIGNMENT_CENTER, 60, 20, Color.BLACK)
+	if cruise > 0.0:
+		dash.draw_string(f, Vector2(130, 144), "CRUISE %d" % int(cruise * 3.6 * uk), HORIZONTAL_ALIGNMENT_CENTER, 94, 12, Color(0.2, 1.0, 0.4))
+	else:
+		dash.draw_string(f, Vector2(130, 144), "CRUISE (V)", HORIZONTAL_ALIGNMENT_CENTER, 94, 11, Color(0.45, 0.5, 0.55))
+	dash_bar(18, "COMB", fuel, Color(0.2, 0.8, 0.3) if fuel > 0.15 else Color(1.0, 0.2, 0.1))
+	dash_bar(30, "DANO", dmg / 100.0, Color(1.0, 0.3, 0.2))
+	dash_bar(42, "SONO", fatigue, Color(1.0, 0.8, 0.2))
+	if sig_t > 0.3 and sig_ph < 0.25:
+		var sx = 150.0 if sig_dir > 0.0 else 204.0
+		var dr = -1.0 if sig_dir > 0.0 else 1.0
+		dash.draw_colored_polygon(PackedVector2Array([Vector2(sx + dr * 10.0, 26.0), Vector2(sx - dr * 6.0, 18.0), Vector2(sx - dr * 6.0, 34.0)]), Color(0.2, 1.0, 0.3))
