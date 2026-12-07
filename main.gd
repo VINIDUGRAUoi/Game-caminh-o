@@ -186,6 +186,11 @@ var set_pn
 var set_box
 var gear_btns = []
 var cfg_tab = 0
+var cl_lbl
+var smoke_mat
+var zebra_mat
+var pinch_d = 0.0
+var city_mat
 var cruise = 0.0
 var dash
 var xp = 0.0
@@ -335,7 +340,7 @@ func _ready():
 	add_child(sun)
 	cam = Camera3D.new()
 	cam.far = 1500.0
-	cam.near = 0.05
+	cam.near = 0.1
 	cam.current = true
 	add_child(cam)
 	await load_step("porto")
@@ -376,6 +381,11 @@ func _ready():
 	refresh_k()
 	lobby("home")
 	ll.queue_free()
+	var bp = get_parent()
+	if bp != null:
+		for n in bp.get_children():
+			if n is CanvasLayer:
+				n.queue_free()
 	ready_done = true
 
 # ---------- utilidades ----------
@@ -737,8 +747,16 @@ func build_interior():
 		box(cabn, Vector3(0.52, 0.75, 0.14), 0x2f3338, Vector3(sx, 0.32, -0.3), Vector3(-0.1, 0, 0))
 		box(cabn, Vector3(0.34, 0.2, 0.1), 0x2a2e33, Vector3(sx, 0.8, -0.33))
 	box(cabn, Vector3(2.3, 0.05, 2.0), 0x1a1c1e, Vector3(-0.6, -0.52, 0.3))
-	box(cabn, Vector3(2.2, 0.32, 0.5), 0x1c1d20, Vector3(-0.6, 0.52, 1.0))
-	box(cabn, Vector3(0.55, 0.22, 0.06), 0x0b2a3a, Vector3(0.0, 0.76, 0.78), Vector3(-0.3, 0, 0))
+	box(cabn, Vector3(2.2, 0.28, 0.5), 0x1c1d20, Vector3(-0.6, 0.32, 1.0))
+	box(cabn, Vector3(0.46, 0.15, 0.04), 0x0b2a3a, Vector3(0.0, 0.5, 0.9))
+	cl_lbl = Label3D.new()
+	cl_lbl.font_size = 40
+	cl_lbl.pixel_size = 0.0014
+	cl_lbl.modulate = Color(0.3, 1.0, 0.5)
+	cl_lbl.position = Vector3(0.0, 0.5, 0.875)
+	cl_lbl.rotation.y = PI
+	cl_lbl.double_sided = false
+	cabn.add_child(cl_lbl)
 	for sx in [0.14, -0.14]:
 		box(cabn, Vector3(0.18, 0.16, 0.5), 0x2a3a55, Vector3(sx, 0.02, 0.28))
 	driver_nodes.append(box(cabn, Vector3(0.48, 0.62, 0.26), 0x1d4e9e, Vector3(0, 0.42, -0.12)))
@@ -795,6 +813,10 @@ func build_shell():
 
 func update_interior():
 	steer_wheel.rotation.y = steer * 3.2
+	if cl_lbl != null:
+		cl_lbl.visible = cab_view and started
+		var gt = "R" if speed < -0.3 else str(gear)
+		cl_lbl.text = "%d km/h  M%s\n%d%% comb." % [int(absf(speed) * 3.6), gt, int(fuel * 100.0)]
 	for a in [[arm_l, sh_l, hand_l], [arm_r, sh_r, hand_r]]:
 		var sp = a[1].global_position
 		var hp = a[2].global_position
@@ -951,6 +973,8 @@ func drive(dt):
 	pos += fwd(h) * speed * dt
 	th = h - clampf(h - th, -1.3, 1.3)
 	th += speed * sin(h - th) / 10.0 * dt
+	if absf(speed) < 2.0:
+		th += wrapf(h - th, -PI, PI) * minf(1.0, dt * 0.5) * (1.0 - absf(speed) / 2.0)
 	var hit = false
 	var hit_car = false
 	var np = push(pos, 1.25)
@@ -1121,8 +1145,11 @@ func _process(dt):
 			cam.look_at(eye + fwd(h + ly) * cos(lpit) + Vector3(0, sin(lpit) + grade * cos(lpit), 0))
 		else:
 			var ay = ch + yaw
-			cam.global_position = pos - fwd(ay) * zoom * cos(cp) + Vector3(0, zoom * sin(cp) + 1.0, 0)
-			cam.look_at(pos + fwd(ay) * 5.0 + Vector3(0, 2.2, 0))
+			var cd = zoom + 12.0
+			var cpos = pos - fwd(ay) * cd * cos(cp) + Vector3(0, cd * sin(cp) + 1.0, 0)
+			cpos.y = maxf(cpos.y, ter_y(cpos.x, cpos.z) + 1.5)
+			cam.global_position = cpos
+			cam.look_at(pos - fwd(ay) * 4.0 + Vector3(0, 2.0, 0))
 	else:
 		near_shop = false
 		rpm01 = lerpf(rpm01, 0.1, minf(1.0, dt * 4.0))
@@ -1236,15 +1263,27 @@ func _input(e):
 			wang = clampf(wrapf(wheel_angle(e.position) - wheel_a0, -PI, PI), -1.9, 1.9)
 			return
 	if e is InputEventScreenTouch:
+		pinch_d = 0.0
 		if e.pressed:
 			fingers[e.index] = e.position
 		else:
 			fingers.erase(e.index)
 	elif e is InputEventScreenDrag:
+		fingers[e.index] = e.position
+		var fs = []
+		for k in fingers:
+			if k != wheel_finger and not over_btn(fingers[k]):
+				fs.append(k)
+		if fs.size() >= 2 and not over_btn(e.position):
+			var d2 = fingers[fs[0]].distance_to(fingers[fs[1]])
+			if pinch_d > 0.0:
+				zoom = clampf(zoom - (d2 - pinch_d) * 0.03, 6.0, 30.0)
+			pinch_d = d2
+			return
+		pinch_d = 0.0
 		if started and not set_open and not over_tb(e.position):
 			yaw -= e.relative.x * 0.005 * cfg["sens"]
 			cp = clampf(cp + e.relative.y * 0.005 * cfg["sens"], 0.05, 1.3)
-		fingers[e.index] = e.position
 
 func unlock_all():
 	for c in CAT:
@@ -1279,6 +1318,12 @@ func tx_road(x, y):
 		c = Color(0.95, 0.85, 0.3)
 	return c
 
+func tx_zebra(x, y):
+	if (x % 16) < 8:
+		return Color(0.92, 0.92, 0.9)
+	var v = 0.2 + randf() * 0.05
+	return Color(v, v, v * 1.05)
+
 func tx_cont(x, y):
 	var v = 0.88 if (x % 4) < 2 else 1.0
 	if y < 3 or y > 60:
@@ -1309,6 +1354,8 @@ func make_textures():
 	tex["asphalt"] = px_tex(64, 64, "tx_asphalt")
 	tex["grass"] = px_tex(128, 128, "tx_grass")
 	tex["road"] = px_tex(64, 64, "tx_road")
+	tex["street"] = street_tex()
+	tex["zebra"] = px_tex(64, 64, "tx_zebra")
 	tex["cont"] = px_tex(64, 64, "tx_cont")
 	tex["fac"] = px_tex(64, 64, "tx_fac")
 	tex["win"] = px_tex(64, 64, "tx_win")
@@ -1526,15 +1573,17 @@ func city_build(c):
 	mi.material_override = bmat
 	add_child(mi)
 	c["mm"] = mi
+	if city_mat == null:
+		city_mat = StandardMaterial3D.new()
+		city_mat.albedo_texture = tex["street"]
+		city_mat.roughness = 0.9
+		city_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var dm = MeshInstance3D.new()
-	var cy = CylinderMesh.new()
-	cy.top_radius = c["R"]
-	cy.bottom_radius = c["R"]
-	cy.height = 0.05
-	dm.mesh = cy
-	dm.material_override = tri_mat(tex["asphalt"], 0.25)
-	dm.position = Vector3(c["x"], 0.02, c["z"])
+	dm.mesh = disc_mesh(c)
+	dm.material_override = city_mat
+	dm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(dm)
+	build_streets(c)
 	add_shop(c["x"], c["z"], "Central de Cargas – " + c["n"], "carga", c["n"])
 	var sp = Vector3(c["x"] - 64.0, 0, c["z"] + 32.0)
 	station_vis(sp)
@@ -1700,7 +1749,7 @@ func update_sky(dt):
 	var gk = 0.2 + 0.8 * day
 	top = top.lerp(Color(0.5 * gk, 0.52 * gk, 0.56 * gk), oc)
 	hor = hor.lerp(Color(minf(0.58 * gk, 1.0), minf(0.6 * gk, 1.0), minf(0.64 * gk, 1.0)), oc)
-	env_ref.fog_density = 0.0012 + 0.003 * rain + 0.009 * fogk
+	env_ref.fog_density = 0.0012 + 0.003 * rain + 0.0055 * fogk
 	sky_mat.sky_top_color = top
 	sky_mat.sky_horizon_color = hor
 	sky_mat.ground_horizon_color = hor
@@ -2975,6 +3024,9 @@ func update_weather(dt):
 		road_mat.albedo_color = Color(1, 1, 1).darkened(0.4 * wet)
 		road_mat.roughness = lerpf(0.9, 0.3, wet)
 		asph_mat.albedo_color = Color(1, 1, 1).darkened(0.4 * wet)
+		if city_mat != null:
+			city_mat.albedo_color = Color(1, 1, 1).darkened(0.4 * wet)
+			city_mat.roughness = lerpf(0.9, 0.3, wet)
 		asph_mat.roughness = lerpf(0.9, 0.3, wet)
 		grass_mat.albedo_color = Color(1, 1, 1).darkened(0.22 * wet)
 
@@ -3197,7 +3249,10 @@ func update_misc(dt):
 			a = clampf((fatigue - 0.6) * 1.3, 0.0, 0.6) * (0.7 + 0.3 * sin(clock_t * 2.0))
 		fat_ov.color = Color(0, 0, 0, a)
 	if smoke_fx != null:
-		var on = dmg > 35.0
+		var on = dmg > 50.0 and not (cab_view and started)
+		if smoke_mat != null:
+			smoke_mat.albedo_color = Color(0.2, 0.2, 0.2, 0.15 + 0.25 * clampf((dmg - 50.0) / 50.0, 0.0, 1.0))
+		smoke_fx.visible = not (cab_view and started)
 		if smoke_fx.emitting != on:
 			smoke_fx.emitting = on
 	amb = move_toward(amb, 1.0 if limit_kmh(pos.x, pos.z) < 60.0 else 0.0, dt * 0.5)
@@ -3419,28 +3474,29 @@ func fire(id):
 
 func build_smoke():
 	smoke_fx = CPUParticles3D.new()
-	smoke_fx.amount = 40
-	smoke_fx.lifetime = 1.6
+	smoke_fx.amount = 16
+	smoke_fx.lifetime = 1.3
 	smoke_fx.local_coords = false
 	smoke_fx.direction = Vector3(0, 1, 0)
 	smoke_fx.spread = 18.0
 	smoke_fx.gravity = Vector3(0, 1.5, 0)
-	smoke_fx.initial_velocity_min = 1.0
-	smoke_fx.initial_velocity_max = 2.5
-	smoke_fx.scale_amount_min = 0.6
-	smoke_fx.scale_amount_max = 1.6
+	smoke_fx.initial_velocity_min = 0.6
+	smoke_fx.initial_velocity_max = 1.4
+	smoke_fx.scale_amount_min = 0.25
+	smoke_fx.scale_amount_max = 0.6
 	var sm = SphereMesh.new()
 	sm.radius = 0.35
 	sm.height = 0.7
-	sm.radial_segments = 6
-	sm.rings = 3
+	sm.radial_segments = 8
+	sm.rings = 4
 	smoke_fx.mesh = sm
 	var mt = StandardMaterial3D.new()
 	mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mt.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mt.albedo_color = Color(0.15, 0.15, 0.15, 0.55)
+	mt.albedo_color = Color(0.25, 0.25, 0.25, 0.25)
+	smoke_mat = mt
 	smoke_fx.material_override = mt
-	smoke_fx.position = Vector3(0, 2.6, 3.4)
+	smoke_fx.position = Vector3(0, 2.4, 3.3)
 	smoke_fx.emitting = false
 	truck.add_child(smoke_fx)
 
@@ -3862,3 +3918,161 @@ func draw_dash():
 		var sx = 150.0 if sig_dir > 0.0 else 204.0
 		var dr = -1.0 if sig_dir > 0.0 else 1.0
 		dash.draw_colored_polygon(PackedVector2Array([Vector2(sx + dr * 10.0, 26.0), Vector2(sx - dr * 6.0, 18.0), Vector2(sx - dr * 6.0, 34.0)]), Color(0.2, 1.0, 0.3))
+
+# ---------- ruas das cidades ----------
+func over_btn(p):
+	for t in tb_list:
+		if t[0].visible and Rect2(t[0].global_position - t[3] / 2.0, t[3]).has_point(p):
+			return true
+	return false
+
+func street_tex():
+	var im = Image.create(256, 256, false, Image.FORMAT_RGB8)
+	for y in 256:
+		for x in 256:
+			im.set_pixel(x, y, tx_street(x, y))
+	im.generate_mipmaps()
+	return ImageTexture.create_from_image(im)
+
+func tx_street(x, y):
+	var wx = x * 0.25
+	var wz = y * 0.25
+	var dx = absf(wx - 32.0)
+	var dz = absf(wz - 32.0)
+	if dx > 17.0 and dz > 17.0:
+		if dx < 20.0 or dz < 20.0:
+			var sw = 0.5 + randf() * 0.06
+			return Color(sw, sw, sw * 0.98)
+		var bl = 0.27 + randf() * 0.03
+		return Color(bl, bl, bl)
+	var wht = Color(0.9, 0.9, 0.88)
+	var yel = Color(0.95, 0.8, 0.2)
+	if dz >= 18.0 and dz <= 21.0 and dx < 15.0 and int(wx * 1.5) % 2 == 0:
+		return wht
+	if dx >= 18.0 and dx <= 21.0 and dz < 15.0 and int(wz * 1.5) % 2 == 0:
+		return wht
+	if dz > 22.0:
+		if dx > 0.3 and dx < 0.9:
+			return yel
+		if dx > 15.6 and dx < 16.2:
+			return wht
+		if dx > 8.2 and dx < 8.6 and int(wz * 0.25) % 2 == 0:
+			return wht
+	if dx > 22.0:
+		if dz > 0.3 and dz < 0.9:
+			return yel
+		if dz > 15.6 and dz < 16.2:
+			return wht
+		if dz > 8.2 and dz < 8.6 and int(wx * 0.25) % 2 == 0:
+			return wht
+	var v = 0.2 + randf() * 0.05
+	return Color(v, v, v * 1.05)
+
+func disc_mesh(c):
+	var R = c["R"]
+	var seg = 48
+	var verts = PackedVector3Array()
+	var nrm = PackedVector3Array()
+	var uvs = PackedVector2Array()
+	var idx = PackedInt32Array()
+	verts.append(Vector3(c["x"], 0.012, c["z"]))
+	nrm.append(Vector3.UP)
+	uvs.append(Vector2(R / 64.0, R / 64.0))
+	for i in range(seg):
+		var a = TAU * float(i) / float(seg)
+		var px = cos(a) * R
+		var pz = sin(a) * R
+		verts.append(Vector3(c["x"] + px, 0.012, c["z"] + pz))
+		nrm.append(Vector3.UP)
+		uvs.append(Vector2((px + R) / 64.0, (pz + R) / 64.0))
+	for i in range(seg):
+		idx.append(0)
+		idx.append(1 + i)
+		idx.append(1 + (i + 1) % seg)
+	var arr = []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = verts
+	arr[Mesh.ARRAY_NORMAL] = nrm
+	arr[Mesh.ARRAY_TEX_UV] = uvs
+	arr[Mesh.ARRAY_INDEX] = idx
+	var am = ArrayMesh.new()
+	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	return am
+
+# ---------- ruas das cidades ----------
+func st_quad(v, u, ix, x0, z0, x1, z1, y, a, b, c2, d):
+	var k = v.size()
+	v.append(Vector3(x0, y, z0))
+	v.append(Vector3(x1, y, z0))
+	v.append(Vector3(x0, y, z1))
+	v.append(Vector3(x1, y, z1))
+	u.append(a)
+	u.append(b)
+	u.append(c2)
+	u.append(d)
+	ix.append(k)
+	ix.append(k + 1)
+	ix.append(k + 2)
+	ix.append(k + 1)
+	ix.append(k + 3)
+	ix.append(k + 2)
+
+func st_surface(am, mats, v, u, ix, m):
+	if v.size() == 0:
+		return
+	var nrm = PackedVector3Array()
+	nrm.resize(v.size())
+	nrm.fill(Vector3.UP)
+	var arr = []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = v
+	arr[Mesh.ARRAY_NORMAL] = nrm
+	arr[Mesh.ARRAY_TEX_UV] = u
+	arr[Mesh.ARRAY_INDEX] = ix
+	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	mats.append(m)
+
+func build_streets(c):
+	if zebra_mat == null:
+		zebra_mat = StandardMaterial3D.new()
+		zebra_mat.albedo_texture = tex["zebra"]
+		zebra_mat.roughness = 0.9
+		zebra_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var rv = PackedVector3Array()
+	var ru = PackedVector2Array()
+	var ri = PackedInt32Array()
+	var zv = PackedVector3Array()
+	var zu = PackedVector2Array()
+	var zi = PackedInt32Array()
+	var sz = int(c["sz"])
+	var lim = c["R"] - 24.0
+	var pl = Vector2(0.3, 0.3)
+	var sl = 46.0 / 16.0
+	for k in range(-sz, sz + 1):
+		for l in range(-sz, sz + 1):
+			var cx = c["x"] + k * 64.0
+			var cz = c["z"] + l * 64.0
+			if Vector2(cx - c["x"], cz - c["z"]).length() > lim:
+				continue
+			st_quad(rv, ru, ri, cx - 9.0, cz - 9.0, cx + 9.0, cz + 9.0, 0.07, pl, pl, pl, pl)
+			if Vector2(cx - c["x"], cz + 32.0 - c["z"]).length() < lim:
+				st_quad(rv, ru, ri, cx - 9.0, cz + 9.0, cx + 9.0, cz + 55.0, 0.07, Vector2(0, 0), Vector2(1, 0), Vector2(0, sl), Vector2(1, sl))
+			if Vector2(cx + 32.0 - c["x"], cz - c["z"]).length() < lim:
+				st_quad(rv, ru, ri, cx + 9.0, cz - 9.0, cx + 55.0, cz + 9.0, 0.07, Vector2(0, 0), Vector2(0, sl), Vector2(1, 0), Vector2(1, sl))
+			for sd in [-1.0, 1.0]:
+				var za = cz + sd * 9.0
+				var zb = cz + sd * 13.0
+				st_quad(zv, zu, zi, cx - 9.0, minf(za, zb), cx + 9.0, maxf(za, zb), 0.09, Vector2(-1.125, 0), Vector2(1.125, 0), Vector2(-1.125, 1), Vector2(1.125, 1))
+				var xa = cx + sd * 9.0
+				var xb = cx + sd * 13.0
+				st_quad(zv, zu, zi, minf(xa, xb), cz - 9.0, maxf(xa, xb), cz + 9.0, 0.09, Vector2(-1.125, 0), Vector2(-1.125, 1), Vector2(1.125, 0), Vector2(1.125, 1))
+	var am = ArrayMesh.new()
+	var mats = []
+	st_surface(am, mats, rv, ru, ri, road_mat)
+	st_surface(am, mats, zv, zu, zi, zebra_mat)
+	var mi = MeshInstance3D.new()
+	mi.mesh = am
+	for i in mats.size():
+		mi.set_surface_override_material(i, mats[i])
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
