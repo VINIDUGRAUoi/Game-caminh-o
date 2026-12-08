@@ -16,6 +16,38 @@ const CTABS = ["Direção", "Mundo", "Gráficos", "Controles", "Som e tela"]
 const STABS = ["Geral", "Economia", "Segurança", "Conquistas"]
 const REPN = ["Iniciante", "Conhecido", "Confiável", "Respeitado", "Lendário"]
 const SK = [["adr", "ADR (cargas perigosas)", "Libera cargas perigosas. Cada nível: +10% no pagamento delas."], ["frag", "Carga frágil", "Libera cargas frágeis. Cada nível: +10% no pagamento e -20% de dano à carga."], ["long", "Longa distância", "Cada nível: +8% em fretes acima de 20 km."], ["jit", "Entrega no prazo", "Cada nível: +10% em fretes com prazo apertado."], ["eco", "Direção econômica", "Cada nível: -8% no consumo de combustível."]]
+const WATER_SHADER = """
+shader_type spatial;
+uniform vec3 deep_col : source_color = vec3(0.03, 0.18, 0.32);
+uniform vec3 shal_col : source_color = vec3(0.12, 0.45, 0.58);
+varying vec3 wp;
+float hs(vec2 p) {
+	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+}
+float vn(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hs(i), hs(i + vec2(1.0, 0.0)), f.x), mix(hs(i + vec2(0.0, 1.0)), hs(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+void vertex() {
+	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+void fragment() {
+	vec2 p = wp.xz * 0.06;
+	float t = TIME * 0.12;
+	float a = vn(p * 2.0 + vec2(t, t * 0.6));
+	float b = vn(p * 5.0 - vec2(t * 1.4, t));
+	float c = vn(p * 11.0 + vec2(t * 2.0, -t * 1.5));
+	vec3 nw = normalize(vec3((a - 0.5) * 0.5 + (b - 0.5) * 0.35 + (c - 0.5) * 0.2, 1.0, (vn(p * 3.0 + vec2(7.3, t)) - 0.5) * 0.5 + (b - 0.5) * 0.3));
+	NORMAL = normalize((VIEW_MATRIX * vec4(nw, 0.0)).xyz);
+	float fr = pow(1.0 - clamp(dot(NORMAL, normalize(VIEW)), 0.0, 1.0), 3.0);
+	ALBEDO = mix(deep_col, shal_col, clamp(a * 0.5 + fr * 0.6, 0.0, 1.0));
+	ROUGHNESS = 0.1;
+	METALLIC = 0.15;
+	SPECULAR = 0.7;
+}
+"""
 const FRAG = ["Eletrônicos", "Medicamentos", "Vidros", "Móveis"]
 const HAZ = ["Combustível", "Produtos químicos"]
 const NEEDT = {"Combustível": "tanque", "Produtos químicos": "tanque", "Areia": "cacamba", "Grãos": "cacamba"}
@@ -112,7 +144,7 @@ var proc_on = true
 var hz_model = 1.5
 var body_meshes = []
 var shell
-var cfg = {"q": 1, "vol": 70, "sens": 1.0, "mph": 0, "mini": 1, "lights": 1, "gear": 0, "wload": 1, "rel": 1, "wx": 0, "ctl": 0, "bscale": 1.0, "bpos": {}, "lowp": 0, "tiltinv": 0, "mirr": 0}
+var cfg = {"q": 1, "vol": 70, "sens": 1.0, "mph": 0, "mini": 1, "lights": 1, "gear": 0, "wload": 1, "rel": 1, "wx": 0, "ctl": 0, "bscale": 1.0, "bpos": {}, "lowp": 0, "tiltinv": 0, "mirr": 0, "radio": 0}
 var tod = 9.0
 var fuel = 1.0
 var contract = null
@@ -186,6 +218,13 @@ var set_pn
 var set_box
 var gear_btns = []
 var cfg_tab = 0
+var stars
+var star_mat
+var moon
+var moon_l
+var tail_mat
+var wipers = []
+var rad_n = 0.0
 var cl_lbl
 var smoke_mat
 var zebra_mat
@@ -308,7 +347,7 @@ func _ready():
 	randomize()
 	touch = DisplayServer.is_touchscreen_available()
 	cfg["q"] = 0 if touch else 2
-	var keys = {"acc": [KEY_W, KEY_UP], "brk": [KEY_S, KEY_DOWN], "left": [KEY_A, KEY_LEFT], "right": [KEY_D, KEY_RIGHT], "hand": [KEY_SPACE], "cam": [KEY_C], "reset": [KEY_R], "enter": [KEY_E], "horn": [KEY_H], "map": [KEY_M], "gup": [KEY_X, KEY_PAGEUP], "gdn": [KEY_Z, KEY_PAGEDOWN], "cruise": [KEY_V]}
+	var keys = {"acc": [KEY_W, KEY_UP], "brk": [KEY_S, KEY_DOWN], "left": [KEY_A, KEY_LEFT], "right": [KEY_D, KEY_RIGHT], "hand": [KEY_SPACE], "cam": [KEY_C], "reset": [KEY_R], "enter": [KEY_E], "horn": [KEY_H], "map": [KEY_M], "gup": [KEY_X, KEY_PAGEUP], "gdn": [KEY_Z, KEY_PAGEDOWN], "cruise": [KEY_V], "radio": [KEY_N]}
 	for a in keys:
 		InputMap.add_action(a)
 		for k in keys[a]:
@@ -361,6 +400,7 @@ func _ready():
 	build_clouds()
 	build_posts()
 	build_rain()
+	build_night()
 	build_lights_pool()
 	await load_step("caminhão")
 	build_truck()
@@ -757,6 +797,13 @@ func build_interior():
 	cl_lbl.rotation.y = PI
 	cl_lbl.double_sided = false
 	cabn.add_child(cl_lbl)
+	wipers = []
+	for wx in [-0.3, 0.5]:
+		var wpv = Node3D.new()
+		wpv.position = Vector3(wx, 0.42, 1.3)
+		cabn.add_child(wpv)
+		box(wpv, Vector3(0.02, 0.5, 0.02), 0x111111, Vector3(0, 0.25, 0))
+		wipers.append(wpv)
 	for sx in [0.14, -0.14]:
 		box(cabn, Vector3(0.18, 0.16, 0.5), 0x2a3a55, Vector3(sx, 0.02, 0.28))
 	driver_nodes.append(box(cabn, Vector3(0.48, 0.62, 0.26), 0x1d4e9e, Vector3(0, 0.42, -0.12)))
@@ -817,6 +864,10 @@ func update_interior():
 		cl_lbl.visible = cab_view and started
 		var gt = "R" if speed < -0.3 else str(gear)
 		cl_lbl.text = "%d km/h  M%s\n%d%% comb." % [int(absf(speed) * 3.6), gt, int(fuel * 100.0)]
+	var wa = (0.5 + 0.5 * sin(clock_t * 4.5)) * 1.1 if rain > 0.25 else 0.0
+	for wpv in wipers:
+		wpv.visible = cab_view and started
+		wpv.rotation.z = wa - 0.55
 	for a in [[arm_l, sh_l, hand_l], [arm_r, sh_r, hand_r]]:
 		var sp = a[1].global_position
 		var hp = a[2].global_position
@@ -1171,6 +1222,7 @@ func _process(dt):
 	else:
 		steer_in = 0.0
 	update_mirrors()
+	cam.fov = lerpf(cam.fov, 75.0 + 9.0 * clampf(absf(speed) / 30.0, 0.0, 1.0) if started else 75.0, minf(1.0, dt * 3.0))
 	rain_fx.global_position = cam.global_position + Vector3(0, 12, 0)
 	var rn_on = rain > 0.12
 	if rain_fx.emitting != rn_on:
@@ -1178,6 +1230,7 @@ func _process(dt):
 	rain_mat.albedo_color = Color(0.75, 0.82, 0.9, 0.1 + 0.3 * rain)
 	set_btn.visible = started and not map_open and not set_open and not edit_mode
 	dash.visible = started and not map_open and not set_open and not edit_mode
+	hud.visible = started
 	if dash.visible:
 		dash.queue_redraw()
 	if edit_done != null:
@@ -1410,10 +1463,10 @@ func make_textures():
 	rim_mat.albedo_color = Color(0.72, 0.74, 0.77)
 	rim_mat.metallic = 0.85
 	rim_mat.roughness = 0.3
-	water_mat = StandardMaterial3D.new()
-	water_mat.albedo_color = Color(0.1, 0.32, 0.5)
-	water_mat.metallic = 0.3
-	water_mat.roughness = 0.08
+	var wsh = Shader.new()
+	wsh.code = WATER_SHADER
+	water_mat = ShaderMaterial.new()
+	water_mat.shader = wsh
 
 func tri_mat(t, sc):
 	var m = StandardMaterial3D.new()
@@ -1730,6 +1783,7 @@ func build_lights():
 	em.emission_enabled = true
 	em.emission = Color(1, 0.1, 0.1)
 	em.emission_energy_multiplier = 1.5
+	tail_mat = em
 	for x in [-1.1, 1.1]:
 		box(trailer, Vector3(0.3, 0.2, 0.05), 0xff2020, Vector3(x, 1.4, -12.7)).material_override = em
 
@@ -1750,6 +1804,7 @@ func update_sky(dt):
 	top = top.lerp(Color(0.5 * gk, 0.52 * gk, 0.56 * gk), oc)
 	hor = hor.lerp(Color(minf(0.58 * gk, 1.0), minf(0.6 * gk, 1.0), minf(0.64 * gk, 1.0)), oc)
 	env_ref.fog_density = 0.0012 + 0.003 * rain + 0.0055 * fogk
+	update_night(e, day, oc)
 	sky_mat.sky_top_color = top
 	sky_mat.sky_horizon_color = hor
 	sky_mat.ground_horizon_color = hor
@@ -1928,6 +1983,7 @@ func fill_audio():
 		if amb > 0.02:
 			nz2 = nz2 * 0.99 + randf_range(-1.0, 1.0) * 0.02
 			smp += nz2 * 0.9 * amb
+		smp += radio_sample()
 		buf[i] = Vector2(smp, smp) * vol
 	pb.push_buffer(buf)
 
@@ -2357,7 +2413,8 @@ func build_touch():
 		["ENTRAR", "enter", b * 1.0 + g, yb - b * 1.1, b * 1.6, b * 0.7],
 		["MAR+", "gup", b * 0.5 + g, yb - b * 2.1, b, b * 0.7],
 		["MAR-", "gdn", b * 1.5 + g * 2.0, yb - b * 2.1, b, b * 0.7],
-		["CC", "cruise", vs.x - b * 0.5 - g, yb - b * 2.1, b, b * 0.7]]
+		["CC", "cruise", vs.x - b * 0.5 - g, yb - b * 2.1, b, b * 0.7],
+		["RÁDIO", "radio", vs.x - b * 1.5 - g * 2.0, yb - b * 2.1, b, b * 0.7]]
 	te_btn = null
 	gear_btns = []
 	lr_btns = []
@@ -2428,10 +2485,35 @@ func build_ui():
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var thm = Theme.new()
 	thm.default_font_size = 22
+	var b_n = StyleBoxFlat.new()
+	b_n.bg_color = Color(0.08, 0.13, 0.19, 0.95)
+	b_n.set_corner_radius_all(10)
+	b_n.set_border_width_all(1)
+	b_n.border_color = Color(0.95, 0.7, 0.0, 0.7)
+	b_n.set_content_margin_all(10.0)
+	var b_h = b_n.duplicate()
+	b_h.bg_color = Color(0.14, 0.22, 0.32, 0.98)
+	var b_p = b_n.duplicate()
+	b_p.bg_color = Color(0.95, 0.7, 0.0, 0.95)
+	var b_d = b_n.duplicate()
+	b_d.bg_color = Color(0.1, 0.1, 0.12, 0.7)
+	b_d.border_color = Color(0.4, 0.4, 0.4, 0.5)
+	thm.set_stylebox("normal", "Button", b_n)
+	thm.set_stylebox("hover", "Button", b_h)
+	thm.set_stylebox("pressed", "Button", b_p)
+	thm.set_stylebox("disabled", "Button", b_d)
+	thm.set_stylebox("focus", "Button", StyleBoxEmpty.new())
+	thm.set_color("font_pressed_color", "Button", Color(0.05, 0.08, 0.1))
+	thm.set_color("font_disabled_color", "Button", Color(0.55, 0.55, 0.58))
 	root.theme = thm
 	layer.add_child(root)
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	hud = Label.new()
+	var hsb = StyleBoxFlat.new()
+	hsb.bg_color = Color(0.02, 0.05, 0.08, 0.5)
+	hsb.set_corner_radius_all(10)
+	hsb.set_content_margin_all(10.0)
+	hud.add_theme_stylebox_override("normal", hsb)
 	hud.position = Vector2(14, 10)
 	hud.add_theme_color_override("font_outline_color", Color.BLACK)
 	hud.add_theme_constant_override("outline_size", 6)
@@ -3143,6 +3225,7 @@ func settings_page(par):
 		bt("−", func(): bump("sens", -0.1, 0.3, 3.0), hs)
 		bt("+", func(): bump("sens", 0.1, 0.3, 3.0), hs)
 		opt_row(par, "Velocímetro", ["km/h", "mph"], "mph")
+		opt_row(par, "Rádio (tecla N)", ["Desligado", "Lo-fi Estrada", "Rock Pesado"], "radio")
 
 func rep_name():
 	return REPN[clampi(int(rep / 20.0), 0, 4)]
@@ -3256,6 +3339,13 @@ func update_misc(dt):
 		if smoke_fx.emitting != on:
 			smoke_fx.emitting = on
 	amb = move_toward(amb, 1.0 if limit_kmh(pos.x, pos.z) < 60.0 else 0.0, dt * 0.5)
+	if tail_mat != null:
+		var br = (Input.is_action_pressed("brk") and speed > 0.5) or Input.is_action_pressed("hand")
+		tail_mat.emission_energy_multiplier = 1.0 + (4.0 if br else 0.0)
+	if Input.is_action_just_pressed("radio"):
+		cfg["radio"] = (int(cfg["radio"]) + 1) % 3
+		note(["Rádio desligado", "Rádio: Lo-fi Estrada", "Rádio: Rock Pesado"][int(cfg["radio"])])
+		save_game()
 	update_fleet(dt)
 	ach_t -= dt
 	if ach_t <= 0.0:
@@ -3518,8 +3608,10 @@ func build_checkpoints():
 		var rb = city_r_at(b.x, b.y)
 		if ra > 0.0 and L > ra * 0.8 + 400.0:
 			add_cp("radar", a + dir * (ra * 0.8), dir)
+			add_city_sign(city_name_at(a.x, a.y), a + dir * (ra + 90.0), dir, false)
 		if rb > 0.0 and L > rb * 0.8 + 400.0:
 			add_cp("radar", b - dir * (rb * 0.8), dir)
+			add_city_sign(city_name_at(b.x, b.y), b - dir * (rb + 90.0), dir, true)
 		if L > 9000.0:
 			var k = 1
 			while k * 9000.0 < L - 1500.0:
@@ -4076,3 +4168,120 @@ func build_streets(c):
 		mi.set_surface_override_material(i, mats[i])
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
+
+# ---------- noite bonita: estrelas, lua e luar ----------
+func build_night():
+	star_mat = StandardMaterial3D.new()
+	star_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	star_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	star_mat.albedo_color = Color(1, 1, 1, 0.0)
+	star_mat.disable_fog = true
+	var sm = SphereMesh.new()
+	sm.radius = 0.9
+	sm.height = 1.8
+	sm.radial_segments = 4
+	sm.rings = 2
+	var mm = MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = sm
+	mm.instance_count = 350
+	for i in 350:
+		var d = Vector3(randf_range(-1.0, 1.0), randf_range(0.04, 1.0), randf_range(-1.0, 1.0)).normalized() * 320.0
+		var sc = randf_range(0.5, 1.4)
+		mm.set_instance_transform(i, Transform3D(Basis().scaled(Vector3(sc, sc, sc)), d))
+	stars = MultiMeshInstance3D.new()
+	stars.multimesh = mm
+	stars.material_override = star_mat
+	stars.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	stars.visible = false
+	add_child(stars)
+	moon = MeshInstance3D.new()
+	var ms = SphereMesh.new()
+	ms.radius = 12.0
+	ms.height = 24.0
+	moon.mesh = ms
+	var mm2 = StandardMaterial3D.new()
+	mm2.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mm2.albedo_color = Color(0.93, 0.95, 1.0)
+	mm2.disable_fog = true
+	moon.material_override = mm2
+	moon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	moon.visible = false
+	add_child(moon)
+	moon_l = DirectionalLight3D.new()
+	moon_l.light_color = Color(0.55, 0.65, 1.0)
+	moon_l.shadow_enabled = false
+	moon_l.light_energy = 0.0
+	moon_l.visible = false
+	add_child(moon_l)
+
+func update_night(e, day, oc):
+	var night = clampf(1.0 - day * 1.4, 0.0, 1.0) * (1.0 - oc)
+	stars.visible = night > 0.05
+	star_mat.albedo_color = Color(1, 1, 1, night)
+	stars.global_position = cam.global_position
+	var sx = deg_to_rad(-e * 70.0)
+	var sy = deg_to_rad((tod - 12.0) * 12.0 - 30.0)
+	var to_sun = Basis.from_euler(Vector3(sx, sy, 0.0)) * Vector3(0, 0, 1)
+	var to_moon = -to_sun
+	moon.visible = to_moon.y > 0.02 and night > 0.05
+	moon.global_position = cam.global_position + to_moon * 280.0
+	moon_l.light_energy = clampf(to_moon.y, 0.0, 1.0) * 0.3 * night
+	moon_l.visible = moon_l.light_energy > 0.01
+	moon_l.global_transform = Transform3D(Basis.looking_at(-to_moon, Vector3.UP), Vector3.ZERO)
+
+# ---------- placas de cidade ----------
+func city_name_at(x, z):
+	for c in cities:
+		if absf(c["x"] - x) < 1.0 and absf(c["z"] - z) < 1.0:
+			return c["n"]
+	return ""
+
+func add_city_sign(nm, p, dir, rev):
+	var n = Node3D.new()
+	add_child(n)
+	n.position = Vector3(p.x, ter_y(p.x, p.y), p.y)
+	n.rotation.y = atan2(dir.x, dir.y) + (PI if rev else 0.0)
+	for sx in [-4.0, 4.0]:
+		box(n, Vector3(0.25, 5.0, 0.25), 0x666666, Vector3(sx + 11.0, 2.5, 0))
+	box(n, Vector3(10.0, 2.6, 0.2), 0x0b6b3a, Vector3(11.0, 5.6, 0))
+	sign3(n, "BEM-VINDO A\n" + nm, Vector3(11.0, 5.6, 0.15), 0.0, 0.7, false, Color(1, 1, 1))
+	hwy_nodes.append(n)
+
+# ---------- rádio ----------
+func radio_sample():
+	var st = int(cfg["radio"])
+	if st == 0:
+		return 0.0
+	rad_n += 1.0 / MIX
+	var bpm = 84.0 if st == 1 else 124.0
+	var stp = rad_n * bpm / 30.0
+	var si = int(stp)
+	var tt = (stp - si) * 30.0 / bpm
+	var out = 0.0
+	if st == 1:
+		var chords = [[57, 60, 64, 67], [53, 57, 60, 64], [48, 52, 55, 59], [55, 59, 62, 66]]
+		var ch = chords[(si >> 3) % 4]
+		for nt in ch:
+			out += sin(TAU * 440.0 * pow(2.0, (nt - 69) / 12.0) * rad_n) * 0.035
+		var an = ch[si % 4]
+		out += sin(TAU * 880.0 * pow(2.0, (an - 69) / 12.0) * rad_n) * 0.07 * exp(-tt * 6.0)
+		if si % 8 == 0 or si % 8 == 5:
+			out += sin(TAU * 52.0 * tt) * exp(-tt * 14.0) * 0.22
+		if si % 2 == 1:
+			out += randf_range(-1.0, 1.0) * exp(-tt * 70.0) * 0.05
+	else:
+		var bass = [45, 45, 48, 43][(si >> 3) % 4]
+		var bf = 440.0 * pow(2.0, (bass - 69) / 12.0)
+		var sq = 1.0 if sin(TAU * bf * rad_n) > 0.0 else -1.0
+		out += sq * 0.06 * (0.5 + 0.5 * exp(-tt * 5.0))
+		if si % 4 == 0:
+			out += sin(TAU * 60.0 * tt) * exp(-tt * 16.0) * 0.3
+		if si % 8 == 4:
+			out += randf_range(-1.0, 1.0) * exp(-tt * 22.0) * 0.14
+		if si % 2 == 1:
+			out += randf_range(-1.0, 1.0) * exp(-tt * 80.0) * 0.04
+		var stab = [0, 3, 7, 10][(si >> 1) % 4]
+		var sf = bf * 2.0 * pow(2.0, stab / 12.0)
+		out += (1.0 if sin(TAU * sf * rad_n) > 0.0 else -1.0) * 0.025 * exp(-tt * 9.0)
+	return out * 0.8
