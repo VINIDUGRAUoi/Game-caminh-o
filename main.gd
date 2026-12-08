@@ -347,7 +347,7 @@ func _ready():
 	randomize()
 	touch = DisplayServer.is_touchscreen_available()
 	cfg["q"] = 0 if touch else 2
-	var keys = {"acc": [KEY_W, KEY_UP], "brk": [KEY_S, KEY_DOWN], "left": [KEY_A, KEY_LEFT], "right": [KEY_D, KEY_RIGHT], "hand": [KEY_SPACE], "cam": [KEY_C], "reset": [KEY_R], "enter": [KEY_E], "horn": [KEY_H], "map": [KEY_M], "gup": [KEY_X, KEY_PAGEUP], "gdn": [KEY_Z, KEY_PAGEDOWN], "cruise": [KEY_V], "radio": [KEY_N]}
+	var keys = {"acc": [KEY_W, KEY_UP], "brk": [KEY_S, KEY_DOWN], "left": [KEY_A, KEY_LEFT], "right": [KEY_D, KEY_RIGHT], "hand": [KEY_SPACE], "cam": [KEY_C], "reset": [KEY_R], "enter": [KEY_E], "horn": [KEY_H], "map": [KEY_M], "gup": [KEY_X, KEY_PAGEUP], "gdn": [KEY_Z, KEY_PAGEDOWN], "cruise": [KEY_V], "radio": [KEY_N], "sigl": [KEY_COMMA], "sigr": [KEY_PERIOD]}
 	for a in keys:
 		InputMap.add_action(a)
 		for k in keys[a]:
@@ -2398,7 +2398,7 @@ func build_touch():
 	for c in touch_ui.get_children():
 		c.queue_free()
 	var vs = get_viewport().get_visible_rect().size
-	var b = vs.y * 0.2 * clampf(float(cfg["bscale"]), 0.6, 1.6)
+	var b = vs.y * 0.145 * clampf(float(cfg["bscale"]), 0.6, 1.6)
 	var g = b * 0.12
 	var yb = vs.y - b * 0.5 - g
 	var defs = [
@@ -2414,7 +2414,9 @@ func build_touch():
 		["MAR+", "gup", b * 0.5 + g, yb - b * 2.1, b, b * 0.7],
 		["MAR-", "gdn", b * 1.5 + g * 2.0, yb - b * 2.1, b, b * 0.7],
 		["CC", "cruise", vs.x - b * 0.5 - g, yb - b * 2.1, b, b * 0.7],
-		["RÁDIO", "radio", vs.x - b * 1.5 - g * 2.0, yb - b * 2.1, b, b * 0.7]]
+		["RÁDIO", "radio", vs.x - b * 1.5 - g * 2.0, yb - b * 2.1, b, b * 0.7],
+		["◀ SETA", "sigl", b * 0.5 + g, yb - b * 3.1, b, b * 0.7],
+		["SETA ▶", "sigr", b * 1.5 + g * 2.0, yb - b * 3.1, b, b * 0.7]]
 	te_btn = null
 	gear_btns = []
 	lr_btns = []
@@ -2436,7 +2438,7 @@ func build_touch():
 		bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var lb = Label.new()
 		lb.text = d[0]
-		lb.add_theme_font_size_override("font_size", int(b * 0.34))
+		lb.add_theme_font_size_override("font_size", int(b * (0.34 if d[0].length() <= 3 else 0.26)))
 		lb.size = bg.size
 		lb.position = bg.position
 		lb.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -3211,7 +3213,7 @@ func settings_page(par):
 			bt("Editar posição dos botões (arraste na tela)", start_edit, par)
 			bt("Restaurar posição dos botões", func(): reset_bpos(), par)
 		else:
-			lab("Teclado: W/S acelerar e frear (ré), A/D direção, Espaço freio de mão, X/Z marchas, V piloto automático (cruise), C câmera, H buzina, M mapa, E entrar, ESC configurações.", par)
+			lab("Teclado: W/S acelerar e frear (ré), A/D direção, Espaço freio de mão, X/Z marchas, vírgula e ponto: setas esquerda e direita, V piloto automático (cruise), C câmera, H buzina, M mapa, E entrar, ESC configurações.", par)
 	else:
 		lab("SOM E TELA", par)
 		lab("Volume: %d" % int(cfg["vol"]), par)
@@ -3373,11 +3375,15 @@ func update_driving(dt):
 			drowsy_t = 0.7
 			drowsy_dir = [-1.0, 1.0][randi() % 2]
 			drowsy_wait = randf_range(4.0, 9.0) * (1.4 - fatigue)
-	if absf(steer) > 0.12:
-		sig_t = minf(sig_t + dt, 2.0)
-		sig_dir = signf(steer)
-	else:
-		sig_t = maxf(0.0, sig_t - dt * 0.5)
+	if Input.is_action_just_pressed("sigl"):
+		sig_dir = 0.0 if sig_dir > 0.0 else 1.0
+		sig_ph = 0.0
+		tick_t = 0.03
+	if Input.is_action_just_pressed("sigr"):
+		sig_dir = 0.0 if sig_dir < 0.0 else -1.0
+		sig_ph = 0.0
+		tick_t = 0.03
+	sig_t = 1.0 if sig_dir != 0.0 else 0.0
 	if sig_t > 0.3:
 		sig_ph += dt
 		if sig_ph >= 0.45:
