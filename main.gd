@@ -709,15 +709,33 @@ func build_truck():
 	for p in [[1.25, 3.0, 1], [-1.25, 3.0, 1], [1.2, -1.2], [-1.2, -1.2], [1.2, -2.5], [-1.2, -2.5]]:
 		wheel(proc, p[0], 0.6, p[1], 0.6, 0.42, p.size() > 2)
 	box(proc, Vector3(1.7, 0.2, 1.7), 0x333333, Vector3(0, 1.35, -1.5))
-	for x in [-1, 1]:
-		box(trailer, Vector3(0.25, 0.35, 12.4), 0x2a2a2a, Vector3(x, 1.45, -6.3))
+	for x in [-0.6, 0.6]:
+		box(trailer, Vector3(0.22, 0.4, 12.4), 0x2a2a2a, Vector3(x, 1.55, -6.3))
+		box(trailer, Vector3(0.5, 0.06, 12.4), 0x222222, Vector3(x, 1.36, -6.3))
 	var z = -1.0
 	while z > -12.0:
-		box(trailer, Vector3(2.2, 0.18, 0.25), 0x2a2a2a, Vector3(0, 1.4, z))
-		z -= 1.5
-	for zz in [-9.2, -10.5, -11.8]:
-		for x in [1.1, -1.1]:
-			wheel(trailer, x, 0.55, zz, 0.55, 0.4)
+		box(trailer, Vector3(2.3, 0.14, 0.2), 0x2a2a2a, Vector3(0, 1.48, z))
+		z -= 1.4
+	box(trailer, Vector3(2.4, 0.12, 1.6), 0x3a3a3a, Vector3(0, 1.4, -0.9))
+	for x in [-0.95, 0.95]:
+		box(trailer, Vector3(0.14, 0.95, 0.14), 0x555555, Vector3(x, 0.95, -3.4))
+		box(trailer, Vector3(0.5, 0.06, 0.4), 0x555555, Vector3(x, 0.48, -3.4))
+	box(trailer, Vector3(1.9, 0.08, 0.08), 0x555555, Vector3(0, 0.9, -3.4))
+	for zz in [-9.0, -10.3, -11.6]:
+		box(trailer, Vector3(2.6, 0.16, 0.16), 0x1a1a1a, Vector3(0, 0.5, zz))
+		for x in [-0.6, 0.6]:
+			box(trailer, Vector3(0.16, 0.12, 1.1), 0x3d3d3d, Vector3(x, 0.72, zz))
+			box(trailer, Vector3(0.14, 0.55, 0.14), 0x3d3d3d, Vector3(x, 1.08, zz))
+		for x in [-1.14, -0.82, 0.82, 1.14]:
+			wheel(trailer, x, 0.5, zz, 0.5, 0.3)
+	for x in [-1.08, 1.08]:
+		box(trailer, Vector3(0.7, 0.05, 4.1), 0x222222, Vector3(x, 1.12, -10.3))
+		box(trailer, Vector3(0.04, 0.32, 4.1), 0x222222, Vector3(x * 1.24, 0.98, -10.3))
+		box(trailer, Vector3(0.5, 0.45, 0.04), 0x111111, Vector3(x, 0.5, -12.5))
+	box(trailer, Vector3(2.4, 0.3, 0.2), 0x2a2a2a, Vector3(0, 1.25, -12.5))
+	box(trailer, Vector3(2.4, 0.14, 0.16), 0x666666, Vector3(0, 0.78, -12.7))
+	for x in [-1.0, 1.0]:
+		box(trailer, Vector3(0.1, 0.5, 0.1), 0x666666, Vector3(x, 1.03, -12.6))
 	trl_tank = Node3D.new()
 	trailer.add_child(trl_tank)
 	var tcm = MeshInstance3D.new()
@@ -1051,17 +1069,17 @@ func drive(dt):
 	if touch and cte() > 0:
 		si = steer_in
 	var pull = 0.03 * clampf((dmg - 30.0) / 70.0, 0.0, 1.0) + (drowsy_dir * 0.35 if drowsy_t > 0.0 else 0.0)
-	steer += (si * 0.55 * strg * sf / (1.0 + absf(speed) * 0.06) + pull - steer) * minf(1.0, dt * 5.0 * sf)
-	var yr = speed * tan(steer) / 5.0
+	steer += (si * 0.72 * strg * sf / (1.0 + absf(speed) * 0.07) + pull - steer) * minf(1.0, dt * 6.5 * sf)
+	var yr = speed * tan(steer) / 4.6
 	if absf(speed) > 1.0:
-		var ym = 10.8 * grip / (1.0 + 0.45 * lm / 30.0) / absf(speed)
+		var ym = 13.0 * grip / (1.0 + 0.45 * lm / 30.0) / absf(speed)
 		if absf(yr) > ym:
 			yr = ym * signf(yr)
-			speed *= 1.0 - minf(0.5, 0.35 * dt)
+			speed *= 1.0 - minf(0.5, 0.12 * dt)
 	h += yr * dt
 	pos += fwd(h) * speed * dt
 	th = h - clampf(h - th, -1.3, 1.3)
-	th += speed * sin(h - th) / 10.0 * dt
+	th += speed * sin(h - th) / 9.0 * dt
 	if absf(speed) < 2.0:
 		th += wrapf(h - th, -PI, PI) * minf(1.0, dt * 0.5) * (1.0 - absf(speed) / 2.0)
 	var hit = false
@@ -1251,7 +1269,7 @@ func _process(dt):
 	if touch and cm == 1:
 		if wheel_finger < 0:
 			wang = move_toward(wang, 0.0, dt * 6.0)
-		steer_in = clampf(-wang / 1.3, -1.0, 1.0)
+		steer_in = clampf(-wang / 0.9, -1.0, 1.0)
 		if wheel_ctl != null:
 			wheel_ctl.queue_redraw()
 	elif touch and cm == 2:
@@ -1830,7 +1848,7 @@ func build_lights():
 	em.emission_energy_multiplier = 1.5
 	tail_mat = em
 	for x in [-1.1, 1.1]:
-		box(trailer, Vector3(0.3, 0.2, 0.05), 0xff2020, Vector3(x, 1.4, -12.7)).material_override = em
+		box(trailer, Vector3(0.3, 0.2, 0.05), 0xff2020, Vector3(x, 1.25, -12.62)).material_override = em
 
 # ---------- sol, noite ----------
 func update_sky(dt):
