@@ -1172,9 +1172,10 @@ func mission(dt):
 	arrow_target = tgt
 	var tc = pos - fwd(h) * hz - fwd(th) * 6.0
 	var dc = Vector2(tc.x - tgt.x, tc.z - tgt.z).length()
+	var rig_aligned = absf(wrapf(h - th, -PI, PI)) < deg_to_rad(20.0)
 	var msg = ""
 	if stage < 2:
-		var inn = dc < 5.0 and absf(speed) < 1.2 and hitched
+		var inn = dc < 5.0 and absf(speed) < 1.2 and hitched and rig_aligned
 		prog = (prog + dt / 3.5) if inn else maxf(0.0, prog - dt)
 		lm_vis(stage == 1 or prog > 0.0)
 		var off = 12.0 * (1.0 - minf(1.0, prog)) if stage == 0 else 12.0 * minf(1.0, prog)
@@ -1189,6 +1190,8 @@ func mission(dt):
 		msg = ("Porto 1/3 Coleta: vá ao círculo amarelo no pátio e pare" if stage == 0 else "Porto 2/3 Entrega: leve ao guindaste de cais e pare embaixo") + "  [%d%%]" % int(prog * 100)
 		if not hitched:
 			msg += "\nEngate a carreta (G) para operar no porto."
+		elif dc < 8.0 and not rig_aligned:
+			msg += "\nAlinhe o conjunto (cavalo e carreta retos) antes de parar."
 	else:
 		msg = "Porto 3/3 Saída: volte à portaria"
 		if Vector2(pos.x - tgt.x, pos.z - tgt.z).length() < 7.0:
@@ -1461,7 +1464,10 @@ func tx_grass(x, y):
 	return Color(0.3 + randf() * 0.1, 0.45 + randf() * 0.12, 0.2)
 
 func tx_road(x, y):
+	var wear_track = (x >= 14 and x <= 19) or (x >= 44 and x <= 49)
 	var v = 0.22 + randf() * 0.08
+	if wear_track:
+		v = maxf(0.08, v - (0.06 + randf() * 0.03))
 	var c = Color(v, v, v * 1.05)
 	if (x >= 2 and x <= 3) or (x >= 60 and x <= 61):
 		c = Color(0.92, 0.92, 0.9)
