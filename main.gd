@@ -321,6 +321,11 @@ var light_cell = Vector2(1e9, 1e9)
 var light_mats = []
 var viol_cd = 0.0
 var ped_cd = 0.0
+var hitched = true
+var trailer_world_pos = Vector3.ZERO
+var trailer_world_rot = Vector3.ZERO
+var air_pressure = 0.0
+var job_size = "20"
 
 func load_step(t):
 	load_lbl.text = "Carregando: " + t + "…"
@@ -369,7 +374,7 @@ func _ready():
 	touch = DisplayServer.is_touchscreen_available()
 	cfg["q"] = 0 if touch else 2
 	cfg["ui"] = 1 if touch else 0
-	var keys = {"acc": [KEY_W, KEY_UP], "brk": [KEY_S, KEY_DOWN], "left": [KEY_A, KEY_LEFT], "right": [KEY_D, KEY_RIGHT], "hand": [KEY_SPACE], "cam": [KEY_C], "reset": [KEY_R], "enter": [KEY_E], "horn": [KEY_H], "map": [KEY_M], "gup": [KEY_X, KEY_PAGEUP], "gdn": [KEY_Z, KEY_PAGEDOWN], "cruise": [KEY_V], "radio": [KEY_N], "sigl": [KEY_COMMA], "sigr": [KEY_PERIOD], "hazard": [KEY_B], "lamp": [KEY_L]}
+	var keys = {"acc": [KEY_W, KEY_UP], "brk": [KEY_S, KEY_DOWN], "left": [KEY_A, KEY_LEFT], "right": [KEY_D, KEY_RIGHT], "hand": [KEY_SPACE], "cam": [KEY_C], "reset": [KEY_R], "enter": [KEY_E], "horn": [KEY_H], "map": [KEY_M], "gup": [KEY_X, KEY_PAGEUP], "gdn": [KEY_Z, KEY_PAGEDOWN], "cruise": [KEY_V], "radio": [KEY_N], "sigl": [KEY_COMMA], "sigr": [KEY_PERIOD], "hazard": [KEY_B], "lamp": [KEY_L], "hitch": [KEY_G]}
 	for a in keys:
 		InputMap.add_action(a)
 		for k in keys[a]:
@@ -980,6 +985,8 @@ func auto_shift(dt):
 		gear_cd = 0.4
 
 func load_t():
+	if not hitched:
+		return 0.0
 	if int(cfg["wload"]) == 0:
 		return 0.0
 	if contract != null:
@@ -1022,6 +1029,8 @@ func drive(dt):
 			up = false
 		elif sel_g == 1:
 			up = false
+	var brake_requested = dn or brake_only
+	air_pressure = move_toward(air_pressure, 1.0 if brake_requested else 0.0, dt / (0.32 if brake_requested else 0.85))
 	var lm = load_t()
 	var mf = 1.0 + lm / 30.0
 	var bf = 1.0 + 0.6 * lm / 30.0
@@ -1034,7 +1043,7 @@ func drive(dt):
 	var a = 0.0
 	var hold = false
 	if brake_only:
-		a = -signf(speed) * minf(absf(speed) / dt, 14.0 * brk * (1.0 - 0.35 * dmg / 100.0) * grip / bf)
+		a = -signf(speed) * minf(absf(speed) / dt, 14.0 * brk * air_pressure * (1.0 - 0.35 * dmg / 100.0) * grip / bf)
 		if absf(speed) < 0.4:
 			hold = true
 	elif rev_in:
@@ -1049,11 +1058,12 @@ func drive(dt):
 				lug = 0.3 + rq * 3.9
 			a = minf(5.5 * GM[gear] * acc * (1.0 - 0.4 * dmg / 100.0) / mf * (1.0 - rq * rq * rq) * lug, 8.3 * grip) * thr_k
 	elif dn:
-		a = -14.0 * brk * (1.0 - 0.35 * dmg / 100.0) * grip / bf if speed > 0.5 else -4.0
+		a = (-14.0 * brk * air_pressure * (1.0 - 0.35 * dmg / 100.0) * grip / bf) if speed > 0.5 else -4.0
 	elif absf(speed) < 0.4:
 		hold = true
 	else:
-		a = -signf(speed) * minf(absf(speed) / dt, 0.8 + 2.0 * minf(rpr, 1.0))
+		var eng_brake_k = 1.0 + 0.5 * (1.0 - float(gear) / 6.0)
+		a = -signf(speed) * minf(absf(speed) / dt, (0.8 + 2.0 * minf(rpr, 1.0)) * eng_brake_k)
 	if speed > top:
 		a -= minf((speed - top) * 1.6, 5.0)
 	if fuel <= 0.0 and a > 0.0:
@@ -1132,12 +1142,18 @@ func sync_truck():
 	grade = (yf - yb) / 8.0
 	truck.position = pos
 	truck.rotation = Vector3(-atan(grade), h, 0.0)
-	var hp = pos - f * hz
-	var ft = fwd(th)
-	var ty = ter_y(hp.x, hp.z)
-	var tb = ter_y(hp.x - ft.x * 11.0, hp.z - ft.z * 11.0)
-	trailer.position = Vector3(hp.x, ty, hp.z)
-	trailer.rotation = Vector3(-atan((ty - tb) / 11.0), th, 0.0)
+	if hitched:
+		var hp = pos - f * hz
+		var ft = fwd(th)
+		var ty = ter_y(hp.x, hp.z)
+		var tb = ter_y(hp.x - ft.x * 11.0, hp.z - ft.z * 11.0)
+		trailer.position = Vector3(hp.x, ty, hp.z)
+		trailer.rotation = Vector3(-atan((ty - tb) / 11.0), th, 0.0)
+		trailer_world_pos = trailer.position
+		trailer_world_rot = trailer.rotation
+	else:
+		trailer.position = trailer_world_pos
+		trailer.rotation = trailer_world_rot
 
 func new_job():
 	pk = Vector3([-110, -45, 45, 110][randi() % 4], 0, [2.5, 37.5, 72.5, 107.5][randi() % 4])
@@ -1145,7 +1161,8 @@ func new_job():
 	stage = 0
 	prog = 0.0
 	jt = 0.0
-	job_t = float(randi_range(8, 28))
+	job_size = "20" if randi() % 2 == 0 else "40"
+	job_t = float(randi_range(8, 16)) if job_size == "20" else float(randi_range(18, 30))
 	load_mesh.material_override = mat(CC[randi() % CC.size()])
 
 func mission(dt):
@@ -1157,7 +1174,7 @@ func mission(dt):
 	var dc = Vector2(tc.x - tgt.x, tc.z - tgt.z).length()
 	var msg = ""
 	if stage < 2:
-		var inn = dc < 5.0 and absf(speed) < 1.2
+		var inn = dc < 5.0 and absf(speed) < 1.2 and hitched
 		prog = (prog + dt / 3.5) if inn else maxf(0.0, prog - dt)
 		lm_vis(stage == 1 or prog > 0.0)
 		var off = 12.0 * (1.0 - minf(1.0, prog)) if stage == 0 else 12.0 * minf(1.0, prog)
@@ -1170,13 +1187,15 @@ func mission(dt):
 				stage = 2
 				lm_vis(false)
 		msg = ("Porto 1/3 Coleta: vá ao círculo amarelo no pátio e pare" if stage == 0 else "Porto 2/3 Entrega: leve ao guindaste de cais e pare embaixo") + "  [%d%%]" % int(prog * 100)
+		if not hitched:
+			msg += "\nEngate a carreta (G) para operar no porto."
 	else:
 		msg = "Porto 3/3 Saída: volte à portaria"
 		if Vector2(pos.x - tgt.x, pos.z - tgt.z).length() < 7.0:
-			money += 8000.0 + maxf(0.0, roundf(300.0 - jt)) * 20.0
+			money += (8000.0 if job_size == "20" else 13000.0) + maxf(0.0, roundf(300.0 - jt)) * 20.0
 			save_game()
 			new_job()
-	mission_msg = msg + "\nDistância: %d m" % int(Vector2(pos.x - tgt.x, pos.z - tgt.z).length())
+	mission_msg = "Contêiner %s'\n%s\nDistância: %d m" % [job_size, msg, int(Vector2(pos.x - tgt.x, pos.z - tgt.z).length())]
 
 func _process(dt):
 	if not ready_done:
@@ -1200,6 +1219,22 @@ func _process(dt):
 		cab_view = not cab_view
 		ly = 0.0
 		lpit = 0.0
+	if Input.is_action_just_pressed("hitch") and started and not map_open and not set_open:
+		if hitched:
+			hitched = false
+			trailer_world_pos = trailer.position
+			trailer_world_rot = trailer.rotation
+			hiss = 0.5
+			note("Carreta desengatada. Dê ré para reengatar.")
+		else:
+			var hp_now = pos - fwd(h) * hz
+			if Vector2(hp_now.x - trailer_world_pos.x, hp_now.z - trailer_world_pos.z).length() < 3.0 and absf(speed) < 2.0:
+				th = h
+				hitched = true
+				hiss = 0.3
+				note("Carreta engatada.")
+			else:
+				note("Aproxime-se de ré, alinhado, para engatar a carreta.")
 	if started and not map_open and Input.is_action_just_pressed("ui_cancel"):
 		if set_open:
 			close_set()
@@ -2306,7 +2341,9 @@ func contract_logic(dt):
 		mission_msg += "\nCarga frágil: integridade %d%%" % int(cargo_hp)
 	elif int(contract.get("flag", 0)) == 2:
 		mission_msg += "\nCARGA PERIGOSA: máximo 70 km/h, evite batidas"
-	if near_obj != null and near_obj["t"] == "carga" and near_obj["city"] == d["n"] and absf(speed) < 1.5:
+	if not hitched:
+		mission_msg += "\nEngate a carreta (G) para entregar a carga."
+	if near_obj != null and near_obj["t"] == "carga" and near_obj["city"] == d["n"] and absf(speed) < 1.5 and hitched:
 		finish_contract()
 		contract = null
 		gps = null
